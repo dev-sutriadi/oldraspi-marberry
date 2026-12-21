@@ -16,14 +16,14 @@ Early prototype: one scrolling level, keyboard movement, jumping, berry collecti
 Use the latest release tag shown on the [Releases page](https://github.com/dev-sutriadi/oldraspi-marberry/releases):
 
 ```sh
-TAG="v0.1.0-beta.20"
+TAG="v0.1.0-beta.21"
 ASSET="rmberry-armv6-alpine-linux-musleabihf.tar.gz"
 wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET"
 wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET.sha256"
 sha256sum -c "$ASSET.sha256"
 tar -xzf "$ASSET"
 cd rmberry-armv6
-sudo apk add libx11 libxext libxrandr libxcursor libxinerama libxi
+sudo apk add libgcc libx11 libxext libxrandr libxcursor libxinerama libxi
 sudo install -m 755 rmberry /usr/local/bin/rmberry
 sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
 DISPLAY=:0 rmberry

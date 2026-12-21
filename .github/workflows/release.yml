@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.20"
+        description: "Release version, for example v0.1.0-beta.21"
         required: true
         type: string
 permissions:
@@ -129,7 +129,7 @@ jobs:
             sha256sum -c "$ASSET.sha256"
             tar -xzf "$ASSET"
             cd rmberry-armv6
-            sudo apk add libx11 libxext libxrandr libxcursor libxinerama libxi
+            sudo apk add libgcc libx11 libxext libxrandr libxcursor libxinerama libxi
             sudo install -m 755 rmberry /usr/local/bin/rmberry
             sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
             DISPLAY=:0 rmberry
