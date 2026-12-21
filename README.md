@@ -16,7 +16,7 @@ Early prototype: one scrolling level, keyboard movement, jumping, berry collecti
 Use the latest release tag shown on the [Releases page](https://github.com/dev-sutriadi/oldraspi-marberry/releases):
 
 ```sh
-TAG="v0.1.0-beta.18"
+TAG="v0.1.0-beta.19"
 ASSET="rmberry-armv6-alpine-linux-musleabihf.tar.gz"
 wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET"
 wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET.sha256"
@@ -29,7 +29,7 @@ sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
 DISPLAY=:0 rmberry
 ```
 
-The binary is dynamically linked against Alpine's musl runtime and loads X11 client libraries. Install the listed X11 packages on the target device. An active X11 session is required.
+The binary statically links the musl C runtime. minifb loads X11 client libraries dynamically, so install the listed X11 packages on the target device. An active X11 session is required.
 
 ## Diagnostic and build
 
