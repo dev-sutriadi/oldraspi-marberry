@@ -16,6 +16,7 @@ Install the release binary as the `rmberry` command:
 tar -xzf rmberry-armv6-alpine-linux-musleabihf.tar.gz
 cd rmberry-armv6
 sudo install -m 755 rmberry /usr/local/bin/rmberry
+sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
 DISPLAY=:0 rmberry
 ```
 
