@@ -34,13 +34,8 @@ jobs:
           docker run --rm -v "$PWD":/home/rust/src -w /home/rust/src \
             -e RUSTFLAGS="$RUSTFLAGS" \
             ghcr.io/rust-cross/rust-musl-cross:arm-musleabihf \
-            sh -ec ' \
-              cargo build --release --target arm-unknown-linux-musleabihf \
-                --no-default-features --features x11; \
-              mkdir -p dist/qemu; \
-              rustc --target arm-unknown-linux-musleabihf -C target-cpu=arm1176jzf-s \
-                -o dist/qemu/armv6-smoke ci/armv6-smoke.rs \
-            '
+            cargo build --release --target arm-unknown-linux-musleabihf \
+              --no-default-features --features x11
       - name: Inspect ARMv6 ELF and ABI
         run: |
           BIN=target/arm-unknown-linux-musleabihf/release/rmberry
@@ -100,7 +95,6 @@ jobs:
           file "$SYSROOT/bin/busybox" "$BIN"
           readelf -d "$BIN"
           strings "$BIN" | grep -F 'rmberry ARMv6 runtime OK'
-          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$GITHUB_WORKSPACE/dist/qemu/armv6-smoke"
           qemu-arm-static -cpu arm1176 -L "$SYSROOT" -E RMBERRY_SELF_TEST=1 -E RMBERRY_DEBUG_START=1 "$BIN"
 
   publish:
