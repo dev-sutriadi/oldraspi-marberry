@@ -6,9 +6,9 @@ Early prototype: one scrolling level, keyboard movement, jumping, berry collecti
 
 Controls: Left/A and Right/D to move; Space/W/Up to jump; Escape to quit.
 
-Build: cargo run --release; cargo test.
+Build: cargo run --release --bin rmberry; cargo test.
 
-Linux/X11: run from a graphical session with DISPLAY=:0 ./marberry. X11 client libraries are required.
+Linux/X11: run from a graphical session with DISPLAY=:0 ./rmberry. X11 client libraries are required.
 
 ARMv6 Alpine artifacts are experimental until tested on a real Raspberry Pi 1. Always verify the published SHA-256 checksum. CI success is not hardware validation.
 
