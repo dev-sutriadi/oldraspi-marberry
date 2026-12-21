@@ -1,0 +1,54 @@
+name: Build and Release
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  host-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo test
+  armv6:
+    runs-on: ubuntu-latest
+    needs: host-check
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@cross
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv6-unknown-linux-musleabihf
+      - uses: Swatinem/rust-cache@v2
+      - name: Build ARMv6 binary
+        env:
+          RUSTFLAGS: "-C target-cpu=arm1176jzf-s -C target-feature=-crt-static"
+        run: cross build --release --target armv6-unknown-linux-musleabihf
+      - name: Inspect ELF
+        run: |
+          file target/armv6-unknown-linux-musleabihf/release/marberry
+          readelf -h target/armv6-unknown-linux-musleabihf/release/marberry
+          readelf -l target/armv6-unknown-linux-musleabihf/release/marberry
+          readelf -h target/armv6-unknown-linux-musleabihf/release/marberry | grep -q ARM
+      - name: Package and checksum
+        run: |
+          mkdir -p dist/marberry-armv6
+          cp target/armv6-unknown-linux-musleabihf/release/marberry dist/marberry-armv6/
+          cp README.md dist/marberry-armv6/
+          tar -C dist -czf dist/marberry-armv6-alpine-linux-musleabihf.tar.gz marberry-armv6
+          cd dist
+          sha256sum marberry-armv6-alpine-linux-musleabihf.tar.gz > marberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          name: Marberry beta release
+          generate_release_notes: true
+          prerelease: true
+          files: |
+            dist/marberry-armv6-alpine-linux-musleabihf.tar.gz
+            dist/marberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
