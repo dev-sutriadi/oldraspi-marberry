@@ -29,22 +29,22 @@ jobs:
       - uses: taiki-e/install-action@cross
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: armv6-unknown-linux-musleabihf
+          targets: arm-unknown-linux-musleabihf
       - uses: Swatinem/rust-cache@v2
       - name: Build ARMv6 binary
         env:
           RUSTFLAGS: "-C target-cpu=arm1176jzf-s -C target-feature=-crt-static"
-        run: cross build --release --target armv6-unknown-linux-musleabihf
+        run: cross build --release --target arm-unknown-linux-musleabihf
       - name: Inspect ELF
         run: |
-          file target/armv6-unknown-linux-musleabihf/release/marberry
-          readelf -h target/armv6-unknown-linux-musleabihf/release/marberry
-          readelf -l target/armv6-unknown-linux-musleabihf/release/marberry
-          readelf -h target/armv6-unknown-linux-musleabihf/release/marberry | grep -q ARM
+          file target/arm-unknown-linux-musleabihf/release/marberry
+          readelf -h target/arm-unknown-linux-musleabihf/release/marberry
+          readelf -l target/arm-unknown-linux-musleabihf/release/marberry
+          readelf -h target/arm-unknown-linux-musleabihf/release/marberry | grep -q ARM
       - name: Package and checksum
         run: |
           mkdir -p dist/marberry-armv6
-          cp target/armv6-unknown-linux-musleabihf/release/marberry dist/marberry-armv6/
+          cp target/arm-unknown-linux-musleabihf/release/marberry dist/marberry-armv6/
           cp README.md dist/marberry-armv6/
           tar -C dist -czf dist/marberry-armv6-alpine-linux-musleabihf.tar.gz marberry-armv6
           cd dist
