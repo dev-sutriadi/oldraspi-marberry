@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p dist/rmberry-armv6
           cp target/arm-unknown-linux-musleabihf/release/rmberry dist/rmberry-armv6/
-          cp README.md dist/rmberry-armv6/
+          cp README.md rmberry.desktop dist/rmberry-armv6/
           tar -C dist -czf dist/rmberry-armv6-alpine-linux-musleabihf.tar.gz rmberry-armv6
           cd dist
           sha256sum rmberry-armv6-alpine-linux-musleabihf.tar.gz > rmberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
