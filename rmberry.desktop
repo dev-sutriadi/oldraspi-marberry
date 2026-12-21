@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Marberry
+Comment=Retro berry platform game
+Exec=rmberry
+Icon=applications-games
+Terminal=false
+Categories=Game;ArcadeGame;
