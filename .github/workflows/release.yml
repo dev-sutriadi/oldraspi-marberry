@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.16"
+        description: "Release version, for example v0.1.0-beta.17"
         required: true
         type: string
 permissions:
@@ -84,8 +84,14 @@ jobs:
           docker rm rmberry-armv6-rootfs
       - name: Execute ARM1176 smoke test
         run: |
-          qemu-arm-static -cpu arm1176 -L "$RUNNER_TEMP/rmberry-rootfs" \
-            "$GITHUB_WORKSPACE/dist/rmberry-armv6/rmberry" --self-test
+          set -eux
+          SYSROOT="$RUNNER_TEMP/rmberry-rootfs"
+          BIN="$GITHUB_WORKSPACE/dist/rmberry-armv6/rmberry"
+          qemu-arm-static --version
+          ls -l "$SYSROOT/lib/ld-musl-armhf.so.1" "$SYSROOT/bin/busybox"
+          file "$SYSROOT/bin/busybox" "$BIN"
+          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$SYSROOT/bin/busybox" echo QEMU_ARM1176_OK
+          qemu-arm-static -strace -cpu arm1176 -L "$SYSROOT" "$BIN" --self-test
 
   publish:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
