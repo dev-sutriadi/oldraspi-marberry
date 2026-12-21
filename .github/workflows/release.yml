@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.19"
+        description: "Release version, for example v0.1.0-beta.20"
         required: true
         type: string
 permissions:
@@ -95,7 +95,7 @@ jobs:
           file "$SYSROOT/bin/busybox" "$BIN"
           readelf -d "$BIN"
           strings "$BIN" | grep -F 'rmberry ARMv6 runtime OK'
-          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$BIN" --self-test
+          RMBERRY_SELF_TEST=1 qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$BIN"
 
   publish:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
