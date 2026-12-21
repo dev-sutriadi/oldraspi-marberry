@@ -45,11 +45,12 @@ jobs:
           tar -C dist -czf dist/marberry-armv6-alpine-linux-musleabihf.tar.gz marberry-armv6
           cd dist
           sha256sum marberry-armv6-alpine-linux-musleabihf.tar.gz > marberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+      - name: Publish beta release
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: softprops/action-gh-release@v2
         with:
-          name: Marberry ${{ inputs.version || github.ref_name }}
-          tag_name: ${{ inputs.version || github.ref_name }}
+          name: Marberry ${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}
+          tag_name: ${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           prerelease: true
