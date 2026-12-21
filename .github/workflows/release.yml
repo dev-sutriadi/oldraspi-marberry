@@ -5,6 +5,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version, for example v0.1.0-beta.1"
+        required: true
+        type: string
 permissions:
   contents: write
 jobs:
@@ -45,9 +50,11 @@ jobs:
           cd dist
           sha256sum marberry-armv6-alpine-linux-musleabihf.tar.gz > marberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
       - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         with:
-          name: Marberry beta release
+          name: Marberry ${{ inputs.version || github.ref_name }}
+          tag_name: ${{ inputs.version || github.ref_name }}
+          target_commitish: ${{ github.sha }}
           generate_release_notes: true
           prerelease: true
           files: |
