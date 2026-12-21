@@ -26,15 +26,11 @@ jobs:
     needs: host-check
     steps:
       - uses: actions/checkout@v4
-      - uses: taiki-e/install-action@cross
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: arm-unknown-linux-musleabihf
       - uses: Swatinem/rust-cache@v2
       - name: Build ARMv6 binary
         env:
           RUSTFLAGS: "-C target-cpu=arm1176jzf-s -C target-feature=-crt-static"
-        run: cross build --release --target arm-unknown-linux-musleabihf
+        run: docker run --rm -v "$PWD":/home/rust/src -w /home/rust/src -e RUSTFLAGS="$RUSTFLAGS" ghcr.io/rust-cross/rust-musl-cross:arm-musleabihf cargo build --release --target arm-unknown-linux-musleabihf
       - name: Inspect ELF
         run: |
           file target/arm-unknown-linux-musleabihf/release/marberry
