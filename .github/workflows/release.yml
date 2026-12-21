@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.28"
+        description: "Release version, for example v0.1.0-beta.29"
         required: true
         type: string
 permissions:
@@ -32,12 +32,13 @@ jobs:
           RUSTFLAGS: "-C target-cpu=arm1176jzf-s -C target-feature=-vfp3,-thumb2"
         run: |
           docker run --rm -v "$PWD":/home/rust/src -w /home/rust/src \
-            -e RUSTFLAGS="$RUSTFLAGS" \
+            -e RUSTFLAGS="$RUSTFLAGS" -e RUSTC_BOOTSTRAP=1 \
             ghcr.io/rust-cross/rust-musl-cross:arm-musleabihf \
             sh -ec ' \
-              cargo build --release --target arm-unknown-linux-musleabihf \
+              rustup component add rust-src; \
+              cargo build -Z build-std=std,panic_abort --release --target arm-unknown-linux-musleabihf \
                 --no-default-features --features x11; \
-              cargo build --release --bin armv6-smoke --target arm-unknown-linux-musleabihf \
+              cargo build -Z build-std=std,panic_abort --release --bin armv6-smoke --target arm-unknown-linux-musleabihf \
                 --no-default-features --features x11; \
               mkdir -p dist/qemu; \
               cp target/arm-unknown-linux-musleabihf/release/armv6-smoke dist/qemu/armv6-smoke \
@@ -52,6 +53,11 @@ jobs:
           readelf -A "$BIN"
           readelf -h "$BIN" | grep -q 'Machine:.*ARM'
           readelf -A "$BIN" | grep -q 'Tag_CPU_arch: v6'
+          readelf -A "$BIN" | grep -q 'Tag_FP_arch: VFPv2'
+          if readelf -A "$BIN" | grep -q 'Tag_THUMB_ISA_use: Thumb-2'; then
+            echo "Thumb-2 is not supported by ARM1176" >&2
+            exit 1
+          fi
           if readelf -l "$BIN" | grep -q 'Requesting program interpreter'; then
             echo "Expected a static musl CRT binary, but PT_INTERP is present" >&2
             exit 1
