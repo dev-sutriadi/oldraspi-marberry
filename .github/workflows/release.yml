@@ -34,11 +34,13 @@ jobs:
           docker run --rm -v "$PWD":/home/rust/src -w /home/rust/src \
             -e RUSTFLAGS="$RUSTFLAGS" \
             ghcr.io/rust-cross/rust-musl-cross:arm-musleabihf \
-            cargo build --release --target arm-unknown-linux-musleabihf \
-              --no-default-features --features x11
-          mkdir -p dist/qemu
-          rustc --target arm-unknown-linux-musleabihf -C target-cpu=arm1176jzf-s \
-            -o dist/qemu/armv6-smoke ci/armv6-smoke.rs
+            sh -ec ' \
+              cargo build --release --target arm-unknown-linux-musleabihf \
+                --no-default-features --features x11; \
+              mkdir -p dist/qemu; \
+              rustc --target arm-unknown-linux-musleabihf -C target-cpu=arm1176jzf-s \
+                -o dist/qemu/armv6-smoke ci/armv6-smoke.rs \
+            '
       - name: Inspect ARMv6 ELF and ABI
         run: |
           BIN=target/arm-unknown-linux-musleabihf/release/rmberry
