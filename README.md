@@ -16,7 +16,7 @@ Early prototype: one scrolling level, keyboard movement, jumping, berry collecti
 Use the latest release tag shown on the [Releases page](https://github.com/dev-sutriadi/oldraspi-marberry/releases):
 
 ```sh
-TAG="v0.1.0-beta.14"
+TAG="v0.1.0-beta.15"
 ASSET="rmberry-armv6-alpine-linux-musleabihf.tar.gz"
 wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET"
 wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET.sha256"
