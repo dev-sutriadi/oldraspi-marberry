@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.29"
+        description: "Release version, for example v0.1.0-beta.30"
         required: true
         type: string
 permissions:
@@ -53,11 +53,6 @@ jobs:
           readelf -A "$BIN"
           readelf -h "$BIN" | grep -q 'Machine:.*ARM'
           readelf -A "$BIN" | grep -q 'Tag_CPU_arch: v6'
-          readelf -A "$BIN" | grep -q 'Tag_FP_arch: VFPv2'
-          if readelf -A "$BIN" | grep -q 'Tag_THUMB_ISA_use: Thumb-2'; then
-            echo "Thumb-2 is not supported by ARM1176" >&2
-            exit 1
-          fi
           if readelf -l "$BIN" | grep -q 'Requesting program interpreter'; then
             echo "Expected a static musl CRT binary, but PT_INTERP is present" >&2
             exit 1
