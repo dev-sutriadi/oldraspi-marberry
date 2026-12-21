@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.17"
+        description: "Release version, for example v0.1.0-beta.18"
         required: true
         type: string
 permissions:
@@ -78,7 +78,7 @@ jobs:
       - name: Create Alpine ARMv6 runtime sysroot
         run: |
           docker run --platform linux/arm/v6 --name rmberry-armv6-rootfs alpine:3.25 \
-            sh -c 'apk add --no-cache libx11 libxext libxrandr libxcursor libxinerama libxi'
+            sh -c 'apk add --no-cache libgcc libx11 libxext libxrandr libxcursor libxinerama libxi'
           mkdir -p "$RUNNER_TEMP/rmberry-rootfs"
           docker export rmberry-armv6-rootfs | sudo tar -C "$RUNNER_TEMP/rmberry-rootfs" -xf -
           docker rm rmberry-armv6-rootfs
@@ -90,8 +90,16 @@ jobs:
           qemu-arm-static --version
           ls -l "$SYSROOT/lib/ld-musl-armhf.so.1" "$SYSROOT/bin/busybox"
           file "$SYSROOT/bin/busybox" "$BIN"
-          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$SYSROOT/bin/busybox" echo QEMU_ARM1176_OK
-          qemu-arm-static -strace -cpu arm1176 -L "$SYSROOT" "$BIN" --self-test
+          readelf -d "$BIN"
+          strings "$BIN" | grep -F 'rmberry ARMv6 runtime OK'
+          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$SYSROOT/lib/ld-musl-armhf.so.1" --list "$BIN"
+          set +e
+          qemu-arm-static -d in_asm,cpu -D "$RUNNER_TEMP/rmberry-qemu.log" -cpu arm1176 -L "$SYSROOT" "$BIN" --self-test
+          STATUS=$?
+          set -e
+          cat "$RUNNER_TEMP/rmberry-qemu.log" | tail -n 100
+          echo "QEMU smoke-test exit status: $STATUS"
+          exit "$STATUS"
 
   publish:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
