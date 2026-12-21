@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.22"
+        description: "Release version, for example v0.1.0-beta.24"
         required: true
         type: string
 permissions:
@@ -34,8 +34,14 @@ jobs:
           docker run --rm -v "$PWD":/home/rust/src -w /home/rust/src \
             -e RUSTFLAGS="$RUSTFLAGS" \
             ghcr.io/rust-cross/rust-musl-cross:arm-musleabihf \
-            cargo build --release --target arm-unknown-linux-musleabihf \
-              --no-default-features --features x11
+            sh -ec ' \
+              cargo build --release --target arm-unknown-linux-musleabihf \
+                --no-default-features --features x11; \
+              cargo build --release --bin armv6-smoke --target arm-unknown-linux-musleabihf \
+                --no-default-features --features x11; \
+              mkdir -p dist/qemu; \
+              cp target/arm-unknown-linux-musleabihf/release/armv6-smoke dist/qemu/armv6-smoke \
+            '
       - name: Inspect ARMv6 ELF and ABI
         run: |
           BIN=target/arm-unknown-linux-musleabihf/release/rmberry
@@ -95,6 +101,7 @@ jobs:
           file "$SYSROOT/bin/busybox" "$BIN"
           readelf -d "$BIN"
           strings "$BIN" | grep -F 'rmberry ARMv6 runtime OK'
+          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$GITHUB_WORKSPACE/dist/qemu/armv6-smoke"
           qemu-arm-static -cpu arm1176 -L "$SYSROOT" -E RMBERRY_SELF_TEST=1 -E RMBERRY_DEBUG_START=1 "$BIN"
 
   publish:
