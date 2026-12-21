@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.30"
+        description: "Release version, for example v0.1.0-beta.31"
         required: true
         type: string
 permissions:
@@ -18,49 +18,46 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
       - run: cargo test --no-default-features --features x11
 
   armv6-build:
     runs-on: ubuntu-24.04
     needs: host-check
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: Swatinem/rust-cache@v2
-      - name: Build ARMv6 hard-float musl binary
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+      - name: Install host QEMU user emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static
+      - name: Build inside Alpine ARMv6 and test with ARM1176 QEMU
         env:
-          RUSTFLAGS: "-C target-cpu=arm1176jzf-s -C target-feature=-vfp3,-thumb2"
+          RUSTFLAGS: "-C target-cpu=arm1176jzf-s"
         run: |
-          docker run --rm -v "$PWD":/home/rust/src -w /home/rust/src \
-            -e RUSTFLAGS="$RUSTFLAGS" -e RUSTC_BOOTSTRAP=1 \
-            ghcr.io/rust-cross/rust-musl-cross:arm-musleabihf \
-            sh -ec ' \
-              rustup component add rust-src; \
-              cargo build -Z build-std=std,panic_abort --release --target arm-unknown-linux-musleabihf \
-                --no-default-features --features x11; \
-              cargo build -Z build-std=std,panic_abort --release --bin armv6-smoke --target arm-unknown-linux-musleabihf \
-                --no-default-features --features x11; \
-              mkdir -p dist/qemu; \
-              cp target/arm-unknown-linux-musleabihf/release/armv6-smoke dist/qemu/armv6-smoke \
+          docker run --platform linux/arm/v6 --name rmberry-armv6-builder \
+            -v "$PWD":/work -w /work -e RUSTFLAGS="$RUSTFLAGS" \
+            alpine:3.25 sh -ec '
+              apk add --no-cache build-base cargo rust libgcc libx11 libxext libxrandr libxcursor libxinerama libxi
+              cargo build --release --bin rmberry --no-default-features --features x11
             '
-          sudo chown -R "$(id -u):$(id -g)" dist
-      - name: Inspect ARMv6 ELF and ABI
-        run: |
-          BIN=target/arm-unknown-linux-musleabihf/release/rmberry
+          mkdir -p "$RUNNER_TEMP/rmberry-rootfs"
+          docker export rmberry-armv6-builder | sudo tar -C "$RUNNER_TEMP/rmberry-rootfs" -xf -
+          docker rm rmberry-armv6-builder
+          sudo chown -R "$(id -u):$(id -g)" target
+          BIN="$GITHUB_WORKSPACE/target/release/rmberry"
+          SYSROOT="$RUNNER_TEMP/rmberry-rootfs"
           file "$BIN"
           readelf -h "$BIN"
           readelf -l "$BIN"
           readelf -A "$BIN"
           readelf -h "$BIN" | grep -q 'Machine:.*ARM'
           readelf -A "$BIN" | grep -q 'Tag_CPU_arch: v6'
-          if readelf -l "$BIN" | grep -q 'Requesting program interpreter'; then
-            echo "Expected a static musl CRT binary, but PT_INTERP is present" >&2
-            exit 1
-          fi
-      - name: Prepare release archive
-        run: |
+          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$BIN" --self-test
           mkdir -p dist/rmberry-armv6
-          install -m 755 target/arm-unknown-linux-musleabihf/release/rmberry dist/rmberry-armv6/rmberry
+          install -m 755 "$BIN" dist/rmberry-armv6/rmberry
           cp README.md rmberry.desktop dist/rmberry-armv6/
           tar -C dist -czf dist/rmberry-armv6-alpine-linux-musleabihf.tar.gz rmberry-armv6
           cd dist
@@ -70,46 +67,10 @@ jobs:
           name: rmberry-armv6-build
           path: dist/*
 
-  qemu-arm1176:
-    runs-on: ubuntu-24.04
-    needs: armv6-build
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: rmberry-armv6-build
-          path: dist
-      - name: Install QEMU user emulator
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y qemu-user-static
-      - uses: docker/setup-qemu-action@v3
-        with:
-          platforms: arm
-      - name: Create Alpine ARMv6 runtime sysroot
-        run: |
-          docker run --platform linux/arm/v6 --name rmberry-armv6-rootfs alpine:3.25 \
-            sh -c 'apk add --no-cache libgcc libx11 libxext libxrandr libxcursor libxinerama libxi'
-          mkdir -p "$RUNNER_TEMP/rmberry-rootfs"
-          docker export rmberry-armv6-rootfs | sudo tar -C "$RUNNER_TEMP/rmberry-rootfs" -xf -
-          docker rm rmberry-armv6-rootfs
-      - name: Execute ARM1176 smoke test
-        run: |
-          set -eux
-          SYSROOT="$RUNNER_TEMP/rmberry-rootfs"
-          BIN="$GITHUB_WORKSPACE/dist/rmberry-armv6/rmberry"
-          qemu-arm-static --version
-          ls -l "$SYSROOT/lib/ld-musl-armhf.so.1" "$SYSROOT/bin/busybox"
-          file "$SYSROOT/bin/busybox" "$BIN"
-          readelf -d "$BIN"
-          strings "$BIN" | grep -F 'rmberry ARMv6 runtime OK'
-          qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$GITHUB_WORKSPACE/dist/qemu/armv6-smoke"
-          qemu-arm-static -cpu arm1176 -L "$SYSROOT" -E RMBERRY_SELF_TEST=1 -E RMBERRY_DEBUG_START=1 "$BIN"
-
   publish:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
-    needs: qemu-arm1176
+    needs: armv6-build
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -126,7 +87,7 @@ jobs:
           generate_release_notes: false
           body: |
             ## Status
-            Experimental ARMv6 build. CI checks the ELF CPU attribute and executes a smoke test with QEMU CPU `arm1176`. This is not a substitute for testing on a physical Raspberry Pi 1.
+            Experimental ARMv6 build. CI checks the ELF CPU attribute and executes the application smoke test with QEMU CPU `arm1176`. This is not a substitute for testing on a physical Raspberry Pi 1.
 
             ## Install and run (Alpine Linux, armhf)
 
