@@ -3,11 +3,14 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths-ignore:
+      - README.md
+      - packaging/**
   pull_request:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version, for example v0.1.0-beta.31"
+        description: "Release version, for example v0.1.0-beta.32"
         required: true
         type: string
 permissions:
