@@ -10,6 +10,17 @@ Build: cargo run --release --bin rmberry; cargo test.
 
 Linux/X11: run from a graphical session with DISPLAY=:0 ./rmberry. X11 client libraries are required.
 
+Install the release binary as the `rmberry` command:
+```sh
+# Download the ARMv6 archive from the latest GitHub Release, then:
+tar -xzf rmberry-armv6-alpine-linux-musleabihf.tar.gz
+cd rmberry-armv6
+sudo install -m 755 rmberry /usr/local/bin/rmberry
+DISPLAY=:0 rmberry
+```
+
+The executable and installed command name is `rmberry`. The project/game display name remains Marberry.
+
 ARMv6 Alpine artifacts are experimental until tested on a real Raspberry Pi 1. Always verify the published SHA-256 checksum. CI success is not hardware validation.
 
 Roadmap: validate X11 on Pi 1; improve sprites/tiles; add enemies, lives, checkpoints and levels; then publish through the OldRaspi Alpine APK repository after dependencies and install paths are verified.
