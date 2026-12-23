@@ -54,3 +54,7 @@ An Alpine APKBUILD recipe is maintained in [packaging/alpine/APKBUILD](packaging
 The executable and installed command name is `rmberry`. The game display name remains Marberry.
 
 License: MIT.
+
+## Project responsibilities
+
+See [PROJECT-RESPONSIBILITIES.md](PROJECT-RESPONSIBILITIES.md) for this repository's ownership, work boundaries, release requirements, and hand-off rules within the Raspi + Alpine + Rust App ecosystem.
