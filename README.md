@@ -24,13 +24,13 @@ wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$
 sha256sum -c "$ASSET.sha256"
 tar -xzf "$ASSET"
 cd rmberry-armv6
-sudo apk add libgcc libx11 libxext libxrandr libxcursor libxinerama libxi
+sudo apk add libgcc
 sudo install -m 755 rmberry /usr/local/bin/rmberry
 sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
 DISPLAY=:0 rmberry
 ```
 
-The executable is dynamically linked to Alpine's musl runtime through `/lib/ld-musl-armhf.so.1`. minifb loads X11 client libraries dynamically, so install the listed X11 packages and `libgcc` on the target device. An active X11 session is required.
+The executable is dynamically linked to Alpine's musl runtime through `/lib/ld-musl-armhf.so.1`. The only package it needs is `libgcc`; it talks to the X server directly (x11rb) and needs no X11 client libraries. An active X11 session is required, at 16-bit or 24-bit colour. The window is 640x480, or 320x240 on small screens.
 
 ## Diagnostic and build
 
@@ -39,13 +39,14 @@ Run `rmberry --self-test` to check that the ARM executable starts without openin
 Host-side development checks:
 
 ```sh
-cargo test --no-default-features --features x11
-cargo build --release --no-default-features --features x11
+cargo test
+cargo build --release
+scripts/x11-smoke.sh 16 target/release/rmberry   # needs Xvfb
 ```
 
-The release workflow builds inside an Alpine 3.25 ARMv6 (`linux/arm/v6`, `armhf`) container using Alpine's Rust toolchain. It inspects the ELF attributes, requires `Tag_CPU_arch: v6KZ`, and executes `rmberry --self-test` using `qemu-arm-static -cpu arm1176` with the matching Alpine runtime sysroot.
+The release workflow builds inside an Alpine 3.25 ARMv6 (`linux/arm/v6`, `armhf`) container using Alpine's Rust toolchain. It inspects the ELF attributes, requires `Tag_CPU_arch: v6KZ`, and executes `rmberry --self-test` using `qemu-arm-static -cpu arm1176` with the matching Alpine runtime sysroot. It then opens the game on a virtual 16-bit X server, the colour depth of the Raspberry Pi image, and checks that it draws and keeps running.
 
-The QEMU check validates ARM1176 startup and dynamic runtime loading. It does not validate X11 rendering, keyboard input, memory use, or performance on a physical Pi.
+The QEMU checks do not validate keyboard input, memory use, or performance on a physical Pi.
 
 ## Alpine package
 

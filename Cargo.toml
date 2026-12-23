@@ -5,12 +5,8 @@ edition = "2021"
 description = "A lightweight retro berry-collecting platform game for Raspberry Pi"
 license = "MIT"
 
-[features]
-default = ["x11"]
-x11 = ["minifb/x11"]
-
 [dependencies]
-minifb = { version = "0.27", default-features = false }
+x11rb = { version = "0.13", default-features = false }
 
 [profile.release]
 opt-level = "s"
