@@ -8,11 +8,6 @@ on:
       - packaging/**
   pull_request:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version, for example v0.1.0-beta.32"
-        required: true
-        type: string
 permissions:
   contents: write
 jobs:
@@ -85,17 +80,30 @@ jobs:
     needs: armv6-build
     steps:
       - uses: actions/checkout@v4
+      - name: Take the version from Cargo.toml
+        id: version
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # A published tag is never reused: raise the version to release again.
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag is already published, nothing to release"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.version.outputs.new
         with:
           name: rmberry-armv6-build
           path: dist
-      - name: Publish beta release with direct usage instructions
+      - name: Publish release with direct usage instructions
+        if: steps.version.outputs.new
         uses: softprops/action-gh-release@v2
         with:
-          name: Marberry (command rmberry) ${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}
-          tag_name: ${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}
+          name: Marberry (command rmberry) ${{ steps.version.outputs.tag }}
+          tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          prerelease: true
+          prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
           generate_release_notes: false
           body: |
             ## Status
@@ -104,7 +112,7 @@ jobs:
             ## Install and run (Alpine Linux, armhf)
 
             ```sh
-            TAG="${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}"
+            TAG="${{ steps.version.outputs.tag }}"
             ASSET="rmberry-armv6-alpine-linux-musleabihf.tar.gz"
             wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET"
             wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET.sha256"
@@ -121,7 +129,9 @@ jobs:
             - Left / A: move left
             - Right / D: move right
             - Space / W / Up: jump
-            - Escape: quit
+            - F11 / F / Alt+Enter: full screen on or off
+            - Enter: play again after the finish
+            - Escape: leave full screen, then quit
 
             ## Diagnostic
             Run `rmberry --self-test` to verify the executable starts without opening an X11 window.

@@ -2,25 +2,25 @@
 
 A tiny original retro platform game for Raspberry Pi 1 / Alpine Linux (ARMv6, armhf). Explore berry fields, jump between platforms, and collect berries.
 
-Early prototype: one scrolling level, keyboard movement, jumping, berry collection, score, and a finish marker. Graphics are drawn procedurally into a 320x240 framebuffer; no external sprite packs are required.
+Early prototype: one scrolling level, keyboard movement, jumping, berry collection, score, and a finish marker. All artwork is original and lives in `src/art.rs`; it is drawn into a 320x240 framebuffer, so no image files are needed.
 
 ## Controls
 
 - Left / A: move left
 - Right / D: move right
 - Space / W / Up: jump
-- Escape: quit
+- F11 / F / Alt+Enter: full screen on or off (`rmberry --fullscreen` starts in full screen)
+- Enter: play again after the finish
+- Escape: leave full screen, then quit
 
 ## Install from GitHub Release
 
 The following command retrieves the newest published release automatically:
 
 ```sh
-TAG="$(wget -qO- 'https://api.github.com/repos/dev-sutriadi/oldraspi-marberry/releases?per_page=1' | sed -n 's/^[[:space:]]*"tag_name": "\(.*\)",$/\1/p' | head -n1)"
-test -n "$TAG" || { echo "Tidak dapat mengambil tag release terbaru" >&2; exit 1; }
 ASSET="rmberry-armv6-alpine-linux-musleabihf.tar.gz"
-wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET"
-wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET.sha256"
+URL="https://github.com/dev-sutriadi/oldraspi-marberry/releases/latest/download"
+wget "$URL/$ASSET" "$URL/$ASSET.sha256"
 sha256sum -c "$ASSET.sha256"
 tar -xzf "$ASSET"
 cd rmberry-armv6
@@ -30,7 +30,11 @@ sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
 DISPLAY=:0 rmberry
 ```
 
-The executable is dynamically linked to Alpine's musl runtime through `/lib/ld-musl-armhf.so.1`. The only package it needs is `libgcc`; it talks to the X server directly (x11rb) and needs no X11 client libraries. An active X11 session is required, at 16-bit or 24-bit colour. The window is 640x480, or 320x240 on small screens.
+The executable is dynamically linked to Alpine's musl runtime through `/lib/ld-musl-armhf.so.1`. The only package it needs is `libgcc`; it talks to the X server directly (x11rb) and needs no X11 client libraries. An active X11 session is required, at 16-bit or 24-bit colour. The X server must have the RENDER extension, which Xorg has by default. The window opens at 640x480, or 320x240 on small screens, and the picture grows in whole steps with the window.
+
+## Versions
+
+The version in `Cargo.toml` is the release version. Raise it in the change that should be released: the second number for new features or looks, the third for fixes. A push to `main` then publishes tag `vX.Y.Z`; without a new version nothing is released.
 
 ## Diagnostic and build
 
