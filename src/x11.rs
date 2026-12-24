@@ -161,6 +161,8 @@ impl Screen {
         conn.change_property32(PropMode::REPLACE, win, wm_protocols, AtomEnum::ATOM, &[wm_delete])?;
         conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_NAME, AtomEnum::STRING, title.as_bytes())?;
         conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"rmberry\0Rmberry\0")?;
+        let net_wm_icon = conn.intern_atom(false, b"_NET_WM_ICON")?.reply()?.atom;
+        conn.change_property32(PropMode::REPLACE, win, net_wm_icon, AtomEnum::CARDINAL, &crate::ruztpi::net_wm_icon())?;
         let mut hints = WmSizeHints::new();
         hints.min_size = Some((width as i32, height as i32));
         hints.set_normal_hints(&conn, win)?;

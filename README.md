@@ -1,4 +1,4 @@
-# Marberry
+# Ruztpi Marberry (`rmberry`)
 
 A tiny original retro platform game for Raspberry Pi 1 / Alpine Linux (ARMv6, armhf). Explore berry fields, jump between platforms, and collect berries.
 
