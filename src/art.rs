@@ -413,32 +413,66 @@ pub fn flag(b: &mut Buffer, x: i32, y: i32, frame: usize) {
     berry(b, x + 17, y - 65, 100);
 }
 
-/// 3x5 letters, one octal digit per row.
-fn glyph(c: u8) -> u16 {
+/// 5x7 letters: one byte per column, the lowest bit is the top row.
+fn glyph(c: u8) -> [u8; 5] {
     match c {
-        b'0' => 0o75557, b'1' => 0o26227, b'2' => 0o71747, b'3' => 0o71717, b'4' => 0o55711,
-        b'5' => 0o74717, b'6' => 0o74757, b'7' => 0o71122, b'8' => 0o75757, b'9' => 0o75717,
-        b'A' => 0o25755, b'B' => 0o65656, b'C' => 0o34443, b'D' => 0o65556, b'E' => 0o74647,
-        b'F' => 0o74644, b'G' => 0o34553, b'I' => 0o72227, b'L' => 0o44447, b'N' => 0o65555,
-        b'O' => 0o25552, b'P' => 0o65644, b'R' => 0o65655, b'S' => 0o34216, b'T' => 0o72222,
-        b'V' => 0o55552, b'W' => 0o55775, b'Y' => 0o55222, b'/' => 0o11244, b'!' => 0o22202, b':' => 0o02020,
-        _ => 0,
+        b'0' | b'O' => [0x3E, 0x41, 0x41, 0x41, 0x3E],
+        b'1' => [0x00, 0x42, 0x7F, 0x40, 0x00],
+        b'2' => [0x62, 0x51, 0x49, 0x49, 0x46],
+        b'3' => [0x22, 0x41, 0x49, 0x49, 0x36],
+        b'4' => [0x18, 0x14, 0x12, 0x7F, 0x10],
+        b'5' => [0x27, 0x45, 0x45, 0x45, 0x39],
+        b'6' => [0x3E, 0x49, 0x49, 0x49, 0x32],
+        b'7' => [0x01, 0x71, 0x09, 0x05, 0x03],
+        b'8' => [0x36, 0x49, 0x49, 0x49, 0x36],
+        b'9' => [0x26, 0x49, 0x49, 0x49, 0x3E],
+        b'A' => [0x7E, 0x11, 0x11, 0x11, 0x7E],
+        b'B' => [0x7F, 0x49, 0x49, 0x49, 0x36],
+        b'D' => [0x7F, 0x41, 0x41, 0x41, 0x3E],
+        b'E' => [0x7F, 0x49, 0x49, 0x49, 0x41],
+        b'G' => [0x3E, 0x41, 0x49, 0x49, 0x7A],
+        b'I' => [0x00, 0x41, 0x7F, 0x41, 0x00],
+        b'L' => [0x7F, 0x40, 0x40, 0x40, 0x40],
+        b'N' => [0x7F, 0x04, 0x08, 0x10, 0x7F],
+        b'P' => [0x7F, 0x09, 0x09, 0x09, 0x06],
+        b'R' => [0x7F, 0x09, 0x19, 0x29, 0x46],
+        b'S' => [0x46, 0x49, 0x49, 0x49, 0x31],
+        b'T' => [0x01, 0x01, 0x7F, 0x01, 0x01],
+        b'W' => [0x3F, 0x40, 0x38, 0x40, 0x3F],
+        b'Y' => [0x07, 0x08, 0x70, 0x08, 0x07],
+        b'/' => [0x20, 0x10, 0x08, 0x04, 0x02],
+        b'!' => [0x00, 0x00, 0x5F, 0x00, 0x00],
+        b':' => [0x00, 0x00, 0x36, 0x36, 0x00],
+        _ => [0; 5],
     }
 }
 
+/// Width of a text in pixels.
+fn text_width(s: &str, scale: i32) -> i32 {
+    (s.len() as i32 * 6 - 1) * scale
+}
+
+/// Draws capitals, digits and a few signs, 7 * `scale` pixels high.
 pub fn text(b: &mut Buffer, x: i32, y: i32, scale: i32, c: u32, s: &str) {
-    debug_assert!(s.bytes().all(|c| c == b' ' || glyph(c) != 0), "no letter for some of {s:?}");
-    for (n, bits) in s.bytes().map(glyph).enumerate() {
-        for i in (0..15).filter(|i| bits & (1 << (14 - i)) != 0) {
-            let (dx, dy) = (x + (n as i32 * 4 + i % 3) * scale, y + i / 3 * scale);
-            rect(b, dx, dy, scale, scale, c);
+    debug_assert!(s.bytes().all(|c| c == b' ' || glyph(c) != [0; 5]), "no letter for some of {s:?}");
+    for (n, columns) in s.bytes().map(glyph).enumerate() {
+        for (dx, column) in columns.into_iter().enumerate() {
+            for dy in (0..7).filter(|dy| column & (1 << dy) != 0) {
+                rect(b, x + (n as i32 * 6 + dx as i32) * scale, y + dy * scale, scale, scale, c);
+            }
         }
     }
 }
 
+/// Draws a text that ends at `right`.
+pub fn text_right(b: &mut Buffer, right: i32, y: i32, scale: i32, c: u32, s: &str) {
+    text(b, right - text_width(s, scale), y, scale, c, s);
+}
+
+/// Draws a text in the middle of the screen with a shadow below it.
 pub fn centered(b: &mut Buffer, y: i32, scale: i32, c: u32, s: &str) {
-    let x = (W as i32 - (s.len() as i32 * 4 - 1) * scale) / 2;
-    text(b, x + 1, y + 1, scale, 0x101828, s);
+    let x = (W as i32 - text_width(s, scale)) / 2;
+    text(b, x, y + scale, scale, 0x0C1220, s);
     text(b, x, y, scale, c, s);
 }
 
