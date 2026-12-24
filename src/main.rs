@@ -180,15 +180,15 @@ impl Game {
         art::hero(buf, self.p.x as i32 - cam, self.p.y as i32, self.pose(), self.left);
 
         let found = format!("{}/{}", self.got.iter().filter(|g| **g).count(), BERRIES.len());
-        art::panel(buf, 5, 5, 104, 20);
-        art::berry(buf, 15, 15, 10);
-        art::text(buf, 25, 10, 2, 0xFFFFFF, &found);
-        art::text(buf, 73, 10, 2, 0xFFE08A, &format!("{:>4}", self.score));
+        art::panel(buf, 5, 5, 134, 22);
+        art::berry(buf, 16, 16, 10);
+        art::text(buf, 27, 9, 2, 0xFFFFFF, &found);
+        art::text_right(buf, 133, 9, 2, 0xFFE08A, &self.score.to_string());
         if self.won {
-            art::panel(buf, 70, 66, 180, 68);
-            art::centered(buf, 76, 4, 0xFFD855, "WELL DONE!");
-            art::centered(buf, 102, 2, 0xFFFFFF, &format!("BERRIES {found}"));
-            art::centered(buf, 118, 2, 0x86DB5A, "ENTER: PLAY AGAIN");
+            art::panel(buf, 48, 50, 224, 90);
+            art::centered(buf, 60, 3, 0xFFD855, "WELL DONE!");
+            art::centered(buf, 92, 2, 0xFFFFFF, &format!("BERRIES {found}"));
+            art::centered(buf, 116, 2, 0x9CEB6C, "ENTER: PLAY AGAIN");
         }
     }
 }
