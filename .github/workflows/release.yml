@@ -129,8 +129,9 @@ jobs:
             - Left / A: move left
             - Right / D: move right
             - Space / W / Up: jump
+            - X / J / Ctrl: throw a stone
             - F11 / F / Alt+Enter: full screen on or off
-            - Enter: play again after the finish
+            - Enter: next level, try again, or play again
             - Escape: leave full screen, then quit
 
             ## Diagnostic

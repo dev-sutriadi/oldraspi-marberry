@@ -16,6 +16,7 @@ const KEY_LEFT: [u32; 2] = [0xff51, 'a' as u32];
 const KEY_RIGHT: [u32; 2] = [0xff53, 'd' as u32];
 const KEY_JUMP: [u32; 3] = [0xff52, 'w' as u32, ' ' as u32];
 const KEY_ENTER: [u32; 2] = [0xff0d, 0xff8d];
+const KEY_THROW: [u32; 4] = ['x' as u32, 'j' as u32, 0xffe3, 0xffe4]; // X, J, Ctrl
 const KEY_ESCAPE: [u32; 1] = [0xff1b];
 const KEY_FULLSCREEN: [u32; 2] = [0xffc8, 'f' as u32]; // F11, F
 
@@ -24,6 +25,7 @@ pub struct Input {
     pub left: bool,
     pub right: bool,
     pub jump: bool,
+    pub throw: bool,
     pub start: bool,
 }
 
@@ -78,6 +80,7 @@ pub struct Screen {
     right: Vec<u8>,
     jump: Vec<u8>,
     enter: Vec<u8>,
+    throw: Vec<u8>,
     escape: Vec<u8>,
     toggle: Vec<u8>,
 }
@@ -183,6 +186,7 @@ impl Screen {
             right: codes(&KEY_RIGHT),
             jump: codes(&KEY_JUMP),
             enter: codes(&KEY_ENTER),
+            throw: codes(&KEY_THROW),
             escape: codes(&KEY_ESCAPE),
             toggle: codes(&KEY_FULLSCREEN),
             root, win, gc, pixmap, frame, target, wm_delete, wm_state, state_fullscreen, hidden_cursor,
@@ -221,6 +225,7 @@ impl Screen {
     pub fn poll(&mut self) -> Result<Option<Input>, Box<dyn Error>> {
         let keys = self.conn.query_keymap()?.reply()?.keys;
         let mut tapped = false;
+        let mut thrown = false;
         let mut start = false;
         while let Some(event) = self.conn.poll_for_event()? {
             match event {
@@ -243,6 +248,7 @@ impl Screen {
                     }
                     // A tap can be shorter than one frame.
                     tapped |= self.jump.contains(&e.detail);
+                    thrown |= self.throw.contains(&e.detail);
                     start |= !alt && self.enter.contains(&e.detail);
                 }
                 Event::ClientMessage(e) if e.data.as_data32()[0] == self.wm_delete => return Ok(None),
@@ -256,6 +262,7 @@ impl Screen {
             left: held(&self.left),
             right: held(&self.right),
             jump: tapped || held(&self.jump),
+            throw: thrown || held(&self.throw),
             start,
         }))
     }
