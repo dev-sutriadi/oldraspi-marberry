@@ -2,16 +2,23 @@
 
 A tiny original retro platform game for Raspberry Pi 1 / Alpine Linux (ARMv6, armhf). Explore berry fields, jump between platforms, and collect berries.
 
-Early prototype: one scrolling level, keyboard movement, jumping, berry collection, score, and a finish marker. All artwork is original and lives in `src/art.rs`; it is drawn into a 320x240 framebuffer, so no image files are needed.
+Six scrolling levels, from a quiet first one to nights full of insects. All artwork is original and lives in `src/art.rs`; it is drawn into a 320x240 framebuffer, so no image files are needed.
 
 ## Controls
 
 - Left / A: move left
 - Right / D: move right
 - Space / W / Up: jump
+- X / J / Ctrl: throw a stone
 - F11 / F / Alt+Enter: full screen on or off (`rmberry --fullscreen` starts in full screen)
-- Enter: play again after the finish
+- Enter: next level, try again, or play again
 - Escape: leave full screen, then quit
+
+## Enemies and help
+
+Enemies appear from level 2: caterpillars that inch along, beetles that take off for a moment, and flies that go left and right. Jump on one from above, hit it with a stone, or keep out of its way. Touching one costs one of three hearts, and so does falling into the water. A bag holds 5 stones. A star lets the hero pass through enemies for 8 seconds.
+
+`rmberry --level 3` starts at level 3.
 
 ## Install from GitHub Release
 

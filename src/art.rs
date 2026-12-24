@@ -1,5 +1,8 @@
 //! All artwork: sprites as text, one character per pixel, and the scenery.
-use crate::{GROUND, H, W, WORLD};
+use crate::levels::{Level, GROUND};
+use crate::{H, W};
+
+const FLOOR: usize = GROUND as usize;
 
 pub type Buffer = [u32];
 
@@ -106,7 +109,8 @@ pub enum Pose {
 }
 
 /// `x`, `y` are the top left of the 12x17 body used for collisions.
-pub fn hero(b: &mut Buffer, x: i32, y: i32, pose: Pose, left: bool) {
+pub fn hero(b: &mut Buffer, x: i32, y: i32, pose: Pose, left: bool, golden: bool) {
+    let tint = golden.then_some([0xC07810, 0xF8B820, 0xFFF09C]);
     let (legs, bob) = match pose {
         Pose::Stand => (&STAND, 0),
         Pose::Walk(n) if n % 2 == 0 => (&STRIDE, 0),
@@ -115,7 +119,7 @@ pub fn hero(b: &mut Buffer, x: i32, y: i32, pose: Pose, left: bool) {
     };
     let (x, y) = (x - 2, y - 2);
     sprite(b, legs, x, y + 15, left, None);
-    sprite(b, &BODY, x, y + bob, left, None);
+    sprite(b, &BODY, x, y + bob, left, tint);
     // Hands: raised in a jump, swinging in a walk.
     let (back, front) = match pose {
         Pose::Stand => (11, 11),
@@ -203,14 +207,25 @@ fn ridge(x: i32, period: i32, rise: i32) -> i32 {
     top(x).max(top(x + period / 2) * 2 / 3)
 }
 
+/// Sky from top to horizon: day, sunset and dusk.
+pub const SKIES: [[u32; 8]; 3] = [
+    [0x4AA8F0, 0x5CB4F4, 0x70C0F6, 0x86CCF8, 0x9CD8FA, 0xB4E4FA, 0xCCEEF8, 0xE0F4F0],
+    [0x6A4A98, 0x8C54A0, 0xB45C9C, 0xD86C90, 0xF08478, 0xF8A468, 0xFCC470, 0xFCE090],
+    [0x101840, 0x18245C, 0x223478, 0x2E4894, 0x3C60AC, 0x507CC0, 0x6C98D0, 0x8CB4DC],
+];
+
 /// Textures that are too slow to work out for every frame on a Pi 1.
 pub struct Scenery {
     far: Vec<u8>,
     near: Vec<u8>,
     /// One period of the near hills, from row `HILLS` down.
     hills: Vec<u32>,
-    /// The ground of the whole level, `WORLD` pixels per row.
+    /// The ground of the whole level, `width` pixels per row.
     soil: Vec<u32>,
+    width: usize,
+    sky: usize,
+    /// Position and kind of the plants on the ground.
+    pub plants: Vec<(i32, usize)>,
 }
 
 const HILLS: usize = 160;
@@ -219,8 +234,10 @@ const FAR_PERIOD: i32 = 176;
 const NEAR_PERIOD: i32 = 128;
 
 impl Scenery {
-    /// `grounds` holds the left side and width of each piece of ground.
-    pub fn new(grounds: impl Iterator<Item = (i32, i32)>) -> Self {
+    pub fn of(level: &Level) -> Self {
+        let width = level.width as usize;
+        let grounds = level.surfaces.iter().filter(|s| s.y == GROUND).map(|s| (s.x as i32, s.w as i32));
+        let mut plants = Vec::new();
         let near: Vec<u8> = (0..NEAR_PERIOD).map(|x| (212 - ridge(x, NEAR_PERIOD, 52)) as u8).collect();
         let hills = (HILLS as i32..H as i32)
             .flat_map(|y| (0..NEAR_PERIOD).map(move |x| (x, y)))
@@ -230,10 +247,13 @@ impl Scenery {
                 if depth < 2 { 0xA4E078 } else if stripe { 0x5CB868 } else { 0x68C46C }
             })
             .collect();
-        let mut soil = vec![0; WORLD as usize * (H - GROUND as usize)];
+        let mut soil = vec![0; width * (H - FLOOR)];
         for (left, w) in grounds {
+            for x in (left + 4..left + w - 36).step_by(62) {
+                plants.push((x + (noise(x) % 22) as i32, (noise(x + 7) % 3) as usize));
+            }
             for x in left..left + w {
-                for (d, row) in soil.chunks_mut(WORLD as usize).enumerate() {
+                for (d, row) in soil.chunks_mut(width).enumerate() {
                     row[x as usize] = soil_color(x, d as i32, (x - left).min(left + w - 1 - x));
                 }
             }
@@ -243,6 +263,9 @@ impl Scenery {
             near,
             hills,
             soil,
+            width,
+            sky: level.sky,
+            plants,
         }
     }
 
@@ -253,18 +276,18 @@ impl Scenery {
             return;
         }
         let (to, at) = (to as usize, from - cam as usize);
-        for (row, soil) in b.chunks_mut(W).skip(GROUND as usize).zip(self.soil.chunks(WORLD as usize)) {
+        for (row, soil) in b.chunks_mut(W).skip(FLOOR).zip(self.soil.chunks(self.width)) {
             row[at..at + to - from].copy_from_slice(&soil[from..to]);
         }
     }
 
     pub fn draw(&self, b: &mut Buffer, cam: i32) {
-        const SKY: [u32; 8] = [0x4AA8F0, 0x5CB4F4, 0x70C0F6, 0x86CCF8, 0x9CD8FA, 0xB4E4FA, 0xCCEEF8, 0xE0F4F0];
+        let sky = &SKIES[self.sky];
         for (y, row) in b.chunks_mut(W).enumerate() {
-            row.fill(SKY[(y / 22).min(7)]);
+            row.fill(sky[(y / 22).min(7)]);
             // A dithered line softens the step to the next shade.
             if y % 22 == 21 && y / 22 < 7 {
-                row.iter_mut().step_by(2).for_each(|p| *p = SKY[y / 22 + 1]);
+                row.iter_mut().step_by(2).for_each(|p| *p = sky[y / 22 + 1]);
             }
         }
         for n in 0..5 {
@@ -428,16 +451,23 @@ fn glyph(c: u8) -> [u8; 5] {
         b'9' => [0x26, 0x49, 0x49, 0x49, 0x3E],
         b'A' => [0x7E, 0x11, 0x11, 0x11, 0x7E],
         b'B' => [0x7F, 0x49, 0x49, 0x49, 0x36],
+        b'C' => [0x3E, 0x41, 0x41, 0x41, 0x22],
         b'D' => [0x7F, 0x41, 0x41, 0x41, 0x3E],
         b'E' => [0x7F, 0x49, 0x49, 0x49, 0x41],
         b'G' => [0x3E, 0x41, 0x49, 0x49, 0x7A],
+        b'H' => [0x7F, 0x08, 0x08, 0x08, 0x7F],
         b'I' => [0x00, 0x41, 0x7F, 0x41, 0x00],
+        b'K' => [0x7F, 0x08, 0x14, 0x22, 0x41],
+        b'M' => [0x7F, 0x02, 0x0C, 0x02, 0x7F],
+        b'X' => [0x63, 0x14, 0x08, 0x14, 0x63],
         b'L' => [0x7F, 0x40, 0x40, 0x40, 0x40],
         b'N' => [0x7F, 0x04, 0x08, 0x10, 0x7F],
         b'P' => [0x7F, 0x09, 0x09, 0x09, 0x06],
         b'R' => [0x7F, 0x09, 0x19, 0x29, 0x46],
         b'S' => [0x46, 0x49, 0x49, 0x49, 0x31],
         b'T' => [0x01, 0x01, 0x7F, 0x01, 0x01],
+        b'U' => [0x3F, 0x40, 0x40, 0x40, 0x3F],
+        b'V' => [0x1F, 0x20, 0x40, 0x20, 0x1F],
         b'W' => [0x3F, 0x40, 0x38, 0x40, 0x3F],
         b'Y' => [0x07, 0x08, 0x70, 0x08, 0x07],
         b'/' => [0x20, 0x10, 0x08, 0x04, 0x02],
@@ -480,4 +510,153 @@ pub fn panel(b: &mut Buffer, x: i32, y: i32, w: i32, h: i32) {
     rect(b, x + 1, y, w - 2, h, 0xF8E8B0);
     rect(b, x, y + 1, w, h - 2, 0xF8E8B0);
     rect(b, x + 1, y + 1, w - 2, h - 2, 0x22304C);
+}
+
+const HEAD: [&str; 13] = [
+    ".kk......kk.",
+    ".kyk....kyk.",
+    "...k....k...",
+    "...kkkkkk...",
+    "..kGGGGGGk..",
+    ".kGwwGGwwGk.",
+    ".kGwkGGwkGk.",
+    "kGGwkGGwkGGk",
+    "kGGGGGGGGGGk",
+    "kGRGGGGGGRGk",
+    ".kGGkkkkGGk.",
+    "..kGGGGGGk..",
+    "...kkkkkk...",
+];
+
+/// `x`, `y` is the top left of the body, `w` its length right now.
+pub fn caterpillar(b: &mut Buffer, x: i32, y: i32, w: i32, left: bool) {
+    // The back arches when the ends come together.
+    let arch = (30 - w).max(0) / 2;
+    let flip = |dx: i32, size: i32| if left { x + dx } else { x + w - dx - size };
+    for n in (1..4).rev() {
+        let dx = 4 + n * (w - 9) / 4;
+        let lift = if n == 2 { arch } else { arch / 2 };
+        let cx = flip(dx - 1, 1) + 1;
+        disc(b, cx, y + 6 - lift, 5, 0x1E5A34);
+        disc(b, cx, y + 6 - lift, 4, if n % 2 == 0 { 0x8CD848 } else { 0x58B034 });
+        rect(b, cx - 1, y + 3 - lift, 2, 2, 0xFFE08A);
+        rect(b, cx - 3, y + 11 - lift, 3, 1, 0x2A1424);
+        rect(b, cx + 1, y + 11 - lift, 3, 1, 0x2A1424);
+    }
+    sprite(b, &HEAD, flip(0, 12), y - 1, !left, None);
+}
+
+const BEETLE: [&str; 13] = [
+    "..................",
+    "......kkkkkk......",
+    "....kkRRrrkrkk....",
+    "...kRRRrrrkrrrk...",
+    "..kRwRrrrrkrrrrk..",
+    "kkkRRrkkrrkrkkrk..",
+    "kwwkrrkkrrkrkkrdk.",
+    "kwkkrrrrrrkrrrrdk.",
+    "kkkkrrrrrrkrrrrdk.",
+    ".kkkrrkkrrkrkkddk.",
+    "...kkkkkkkkkkkkk..",
+    "..................",
+    "..................",
+];
+
+pub fn beetle(b: &mut Buffer, x: i32, y: i32, left: bool, flying: bool, frame: usize) {
+    if flying {
+        let lift = if frame % 2 == 0 { 0 } else { 4 };
+        for dx in [1, 10] {
+            rect(b, x + dx, y - 4 + lift, 8, 4, 0xD8F0FF);
+            rect(b, x + dx + 1, y - 5 + lift, 6, 1, 0x5880B0);
+        }
+    }
+    sprite(b, &BEETLE, x, y, !left, Some([0x3C1860, 0x7830B0, 0xB878E8]));
+    let step = if flying { 1 } else { (frame / 3 % 2) as i32 * 2 };
+    for dx in [4, 9, 14] {
+        rect(b, x + dx - step, y + 11, 2, 3, 0x2A1424);
+    }
+}
+
+const FLY: [&str; 11] = [
+    "................",
+    "................",
+    "..kkkk..........",
+    ".krrrrkkkkkk....",
+    "krrwrkssssssk...",
+    "krrrrkssSsssskk.",
+    "krrrkkssssSssssk",
+    ".kkkkssssssSsssk",
+    "....kkssssssssk.",
+    "......kkkkkkkk..",
+    ".....k..k..k....",
+];
+
+pub fn fly(b: &mut Buffer, x: i32, y: i32, left: bool, frame: usize) {
+    sprite(b, &FLY, x, y - 1, !left, Some([0xA81C3C, 0xE2363F, 0xFF7A6E]));
+    let up = if frame % 2 == 0 { -5 } else { -1 };
+    let wing = if left { x + 7 } else { x + 2 };
+    rect(b, wing + 1, y + up, 5, 1, 0x5880B0);
+    rect(b, wing, y + up + 1, 8, 3, 0xE8F8FF);
+}
+
+pub fn stone(b: &mut Buffer, x: i32, y: i32) {
+    disc(b, x, y, 3, 0x3A3444);
+    disc(b, x, y, 2, 0x9C98A8);
+    px(b, x - 1, y - 1, 0xE8E4F0);
+}
+
+const BAG: [&str; 11] = [
+    "....kkkk....",
+    "....kTTk....",
+    "....kkkk....",
+    "...ktTTtk...",
+    "..ktTTTTtk..",
+    ".ktTTTTTTtk.",
+    ".ktTwwwTTtk.",
+    ".ktTwwwwTtk.",
+    ".kttTTTTttk.",
+    "..kttttttk..",
+    "...kkkkkk...",
+];
+
+pub fn stone_bag(b: &mut Buffer, x: i32, y: i32) {
+    sprite(b, &BAG, x - 6, y - 6, false, None);
+}
+
+const STAR: [&str; 12] = [
+    ".....kk.....",
+    "....kyyk....",
+    "....kyyk....",
+    "kkkkkyykkkkk",
+    "kyyyyyyyyyyk",
+    ".kyykyykyyk.",
+    "..kykyykyk..",
+    "..kyyyyyyk..",
+    ".kyyyyyyyyk.",
+    ".kyyykkyyyk.",
+    "kyykk..kkyyk",
+    "kkk......kkk",
+];
+
+pub fn star(b: &mut Buffer, x: i32, y: i32, frame: usize) {
+    sprite(b, &STAR, x - 6, y - 6, false, None);
+    let (dx, dy) = [(-9, -5), (8, -7), (9, 4), (-8, 6)][frame / 5 % 4];
+    rect(b, x + dx - 1, y + dy, 3, 1, 0xFFFFFF);
+    rect(b, x + dx, y + dy - 1, 1, 3, 0xFFFFFF);
+}
+
+const LIFE: [&str; 8] = [
+    ".kk..kk..",
+    "kRrkkrrk.",
+    "kRrrrrrk.",
+    "krrrrrrk.",
+    ".krrrrk..",
+    "..krrk...",
+    "...kk....",
+    ".........",
+];
+
+pub fn heart(b: &mut Buffer, x: i32, y: i32, full: bool) {
+    let empty = Some([0x3A4666, 0x4A5678, 0x5A6688]);
+    sprite(b, &LIFE, x, y, false, if full { None } else { empty });
 }
