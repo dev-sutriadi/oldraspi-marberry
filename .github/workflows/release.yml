@@ -8,11 +8,6 @@ on:
       - packaging/**
   pull_request:
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version, for example v0.1.0-beta.32"
-        required: true
-        type: string
 permissions:
   contents: write
 jobs:
@@ -21,7 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --no-default-features --features x11
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Open the game on X at 16-bit and 24-bit colour
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          scripts/x11-smoke.sh 16 target/release/rmberry
+          scripts/x11-smoke.sh 24 target/release/rmberry
 
   armv6-build:
     runs-on: ubuntu-24.04
@@ -35,7 +37,7 @@ jobs:
       - name: Install host QEMU user emulator
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-user-static
+          sudo apt-get install -y qemu-user-static xvfb
       - name: Build inside Alpine ARMv6 and test with ARM1176 QEMU
         env:
           RUSTFLAGS: "-C target-cpu=arm1176jzf-s"
@@ -43,8 +45,8 @@ jobs:
           docker run --platform linux/arm/v6 --name rmberry-armv6-builder \
             -v "$PWD":/work -w /work -e RUSTFLAGS="$RUSTFLAGS" \
             alpine:3.25 sh -ec '
-              apk add --no-cache build-base cargo rust libgcc libx11 libxext libxrandr libxcursor libxinerama libxi
-              cargo build --release --bin rmberry --no-default-features --features x11
+              apk add --no-cache build-base cargo rust libgcc
+              cargo build --release --locked --bin rmberry
             '
           mkdir -p "$RUNNER_TEMP/rmberry-rootfs"
           docker export rmberry-armv6-builder | sudo tar -C "$RUNNER_TEMP/rmberry-rootfs" -xf -
@@ -59,6 +61,8 @@ jobs:
           readelf -h "$BIN" | grep -q 'Machine:.*ARM'
           readelf -A "$BIN" | grep -q 'Tag_CPU_arch: v6'
           qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$BIN" --self-test
+          # The Raspberry Pi image runs X at 16-bit colour.
+          scripts/x11-smoke.sh 16 qemu-arm-static -cpu arm1176 -L "$SYSROOT" "$BIN"
           mkdir -p dist/rmberry-armv6
           install -m 755 "$BIN" dist/rmberry-armv6/rmberry
           cp README.md rmberry.desktop dist/rmberry-armv6/
@@ -76,33 +80,46 @@ jobs:
     needs: armv6-build
     steps:
       - uses: actions/checkout@v4
+      - name: Take the version from Cargo.toml
+        id: version
+        run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # A published tag is never reused: raise the version to release again.
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "$tag is already published, nothing to release"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.version.outputs.new
         with:
           name: rmberry-armv6-build
           path: dist
-      - name: Publish beta release with direct usage instructions
+      - name: Publish release with direct usage instructions
+        if: steps.version.outputs.new
         uses: softprops/action-gh-release@v2
         with:
-          name: Marberry (command rmberry) ${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}
-          tag_name: ${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}
+          name: Marberry (command rmberry) ${{ steps.version.outputs.tag }}
+          tag_name: ${{ steps.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          prerelease: true
+          prerelease: ${{ contains(steps.version.outputs.tag, '-') }}
           generate_release_notes: false
           body: |
             ## Status
-            Experimental ARMv6 build. CI checks the ELF CPU attribute and executes the application smoke test with QEMU CPU `arm1176`. This is not a substitute for testing on a physical Raspberry Pi 1.
+            Experimental ARMv6 build. CI checks the ELF CPU attribute and runs the game with QEMU CPU `arm1176` on a virtual 16-bit X server. This is not a substitute for testing on a physical Raspberry Pi 1.
 
             ## Install and run (Alpine Linux, armhf)
 
             ```sh
-            TAG="${{ inputs.version || format('v0.1.0-beta.{0}', github.run_number) }}"
+            TAG="${{ steps.version.outputs.tag }}"
             ASSET="rmberry-armv6-alpine-linux-musleabihf.tar.gz"
             wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET"
             wget "https://github.com/dev-sutriadi/oldraspi-marberry/releases/download/$TAG/$ASSET.sha256"
             sha256sum -c "$ASSET.sha256"
             tar -xzf "$ASSET"
             cd rmberry-armv6
-            sudo apk add libgcc libx11 libxext libxrandr libxcursor libxinerama libxi
+            sudo apk add libgcc
             sudo install -m 755 rmberry /usr/local/bin/rmberry
             sudo install -m 644 rmberry.desktop /usr/share/applications/rmberry.desktop
             DISPLAY=:0 rmberry
@@ -112,12 +129,14 @@ jobs:
             - Left / A: move left
             - Right / D: move right
             - Space / W / Up: jump
-            - Escape: quit
+            - F11 / F / Alt+Enter: full screen on or off
+            - Enter: play again after the finish
+            - Escape: leave full screen, then quit
 
             ## Diagnostic
             Run `rmberry --self-test` to verify the executable starts without opening an X11 window.
 
-            **Known limitation:** the graphical game requires an active X11 session and the X11 client libraries listed above. Physical Raspberry Pi 1 validation is still pending.
+            **Known limitation:** the graphical game requires an active X11 session. Physical Raspberry Pi 1 validation is still pending.
           files: |
             dist/rmberry-armv6-alpine-linux-musleabihf.tar.gz
             dist/rmberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
