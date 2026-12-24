@@ -1,4 +1,5 @@
 mod art;
+mod ruztpi;
 mod x11;
 
 use art::{Pose, Scenery};
@@ -199,7 +200,7 @@ fn scenery() -> Scenery {
 
 fn play() -> Result<(), Box<dyn Error>> {
     let fullscreen = std::env::args().any(|a| a == "--fullscreen");
-    let mut screen = Screen::open("Marberry - Berry Adventure", W, H, fullscreen)?;
+    let mut screen = Screen::open("Ruztpi Marberry - Berry Adventure", W, H, fullscreen)?;
     let scenery = scenery();
     let mut buf = vec![0u32; W * H];
     let mut game = Game::new();

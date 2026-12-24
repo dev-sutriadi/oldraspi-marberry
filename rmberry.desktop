@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Marberry
+Name=Ruztpi Marberry
 Comment=Retro berry platform game
 Exec=rmberry
-Icon=applications-games
+Icon=ruztpi-marberry
 Terminal=false
 Categories=Game;ArcadeGame;
