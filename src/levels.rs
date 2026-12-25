@@ -1,4 +1,4 @@
-//! The six levels as plain data. Positions are in pixels of the 320x240 picture.
+//! Six stages, and three secret areas inside them, as plain data. Positions are in pixels of the 320x240 picture.
 
 pub const GROUND: f32 = 210.0;
 
@@ -25,6 +25,12 @@ pub enum Kind {
     Beetle,
     /// Flies left and right.
     Fly,
+    /// Runs in quick dashes.
+    Ant,
+    /// Darts up and down or sideways.
+    Dragonfly,
+    /// Hangs in the air, then strikes straight down or straight up.
+    Mosquito,
 }
 
 #[derive(Clone, Copy)]
@@ -34,6 +40,8 @@ pub struct Enemy {
     pub from: f32,
     pub to: f32,
     /// Where its underside is (on the ground, or in the air for a fly).
+    /// For a mosquito, `from` is its place, `to` where it waits and `y` where
+    /// it strikes.
     pub y: f32,
 }
 
@@ -43,6 +51,47 @@ pub enum Item {
     Stones,
     /// Lets the hero pass through enemies for a while.
     Star,
+    /// Gear kept for later levels: takes three hits.
+    Shield,
+    /// Gear kept for later levels: stones hit the boss twice as hard.
+    Heavy,
+    /// Gear kept for later levels: makes the boss slow and weak.
+    Nectar,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Theme {
+    Field,
+    /// Underground, in the ant burrow.
+    Cave,
+    /// Leaves floating on water.
+    River,
+    /// A tall climb with clouds to ride.
+    Tower,
+    /// Where the spider boss lives.
+    Lair,
+}
+
+/// A leaf or cloud that swings to and fro every `PERIOD` seconds. It can be
+/// jumped through from below.
+#[derive(Clone, Copy)]
+pub struct Mover {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub dx: f32,
+    pub dy: f32,
+    /// Where in its swing it starts, 0 to 1.
+    pub phase: f32,
+}
+
+pub const PERIOD: f32 = 4.0;
+
+impl Mover {
+    pub fn at(&self, seconds: f32) -> (f32, f32) {
+        let s = ((seconds / PERIOD + self.phase) * std::f32::consts::TAU).sin();
+        (self.x + self.dx * s, self.y + self.dy * s)
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -52,14 +101,92 @@ pub struct Pickup {
     pub y: f32,
 }
 
+/// A way into a secret area. Leaving that area brings the hero back to `back`.
+#[derive(Clone, Copy)]
+pub struct Portal {
+    pub area: R,
+    /// Index into `LEVELS`.
+    pub to: usize,
+    /// Where the hero stands again in this stage.
+    pub back: f32,
+    /// Whether Down has to be pressed, or touching is enough.
+    pub press: bool,
+}
+
+const fn hole(x: f32, to: usize, back: f32) -> Portal {
+    Portal { area: R { x: x - 6., y: GROUND - 6., w: 12., h: 6. }, to, back, press: true }
+}
+
+const fn sky_gate(x: f32, to: usize, back: f32) -> Portal {
+    Portal { area: R { x, y: -40., w: 56., h: 40. }, to, back, press: false }
+}
+
+const fn dive(x: f32, to: usize, back: f32) -> Portal {
+    Portal { area: R { x, y: 206., w: 48., h: 8. }, to, back, press: true }
+}
+
 pub struct Level {
+    /// Whether gusts blow across the sky.
+    pub windy: bool,
+    pub portals: &'static [Portal],
+    pub theme: Theme,
+    /// Shown when the level begins.
+    pub name: &'static str,
     pub width: f32,
+    /// Where the hero appears.
+    pub start: (f32, f32),
+    /// The flag of a climb: its left edge and the height it stands at. Other
+    /// levels have the flag near the right end of the ground.
+    pub summit: Option<(f32, f32)>,
+    pub movers: &'static [Mover],
     /// Which sky, see `art::SKIES`.
     pub sky: usize,
     pub surfaces: &'static [R],
     pub berries: &'static [Berry],
     pub enemies: &'static [Enemy],
     pub pickups: &'static [Pickup],
+}
+
+const PLAIN: Level = Level {
+    windy: false,
+    portals: &[],
+    theme: Theme::Field,
+    name: "",
+    width: 320.,
+    start: (24., 150.),
+    summit: None,
+    movers: &[],
+    sky: 0,
+    surfaces: &[],
+    berries: &[],
+    enemies: &[],
+    pickups: &[],
+};
+
+const fn ant(from: f32, to: f32) -> Enemy {
+    Enemy { kind: Kind::Ant, from, to, y: GROUND }
+}
+
+/// Darts around between `from` and `to`, up to 60 pixels above `y`.
+const fn dragonfly(from: f32, to: f32, y: f32) -> Enemy {
+    Enemy { kind: Kind::Dragonfly, from, to, y }
+}
+
+/// Waits at the height `rest` and strikes to the height `strike`.
+const fn mosquito(x: f32, rest: f32, strike: f32) -> Enemy {
+    Enemy { kind: Kind::Mosquito, from: x, to: rest, y: strike }
+}
+
+const fn leaf(x: f32, y: f32, dx: f32, phase: f32) -> Mover {
+    Mover { x, y, w: 48., dx, dy: 0., phase }
+}
+
+const fn cloud(x: f32, y: f32, dx: f32, dy: f32) -> Mover {
+    Mover { x, y, w: 56., dx, dy, phase: 0. }
+}
+
+const fn gear(item: Item, x: f32, y: f32) -> Pickup {
+    Pickup { item, x, y }
 }
 
 const fn ground(x: f32, w: f32) -> R {
@@ -94,7 +221,10 @@ const fn star(x: f32, y: f32) -> Pickup {
     Pickup { item: Item::Star, x, y }
 }
 
-pub const LEVELS: [Level; 6] = [
+/// The stages played in order; the levels after them are secret areas.
+pub const STAGES: usize = 6;
+
+pub const LEVELS: [Level; 9] = [
     // 1: berry fields, no enemies.
     Level {
         width: 1800.,
@@ -110,6 +240,7 @@ pub const LEVELS: [Level; 6] = [
         ],
         enemies: &[],
         pickups: &[],
+        ..PLAIN
     },
     // 2: the first enemies, and stones to throw at them.
     Level {
@@ -126,6 +257,7 @@ pub const LEVELS: [Level; 6] = [
         ],
         enemies: &[caterpillar(530., 700.), caterpillar(970., 1140.), caterpillar(1380., 1560.), caterpillar(1680., 1830.)],
         pickups: &[stones(330., 193.), stones(1340., 193.)],
+        ..PLAIN
     },
     // 3: beetles that take off.
     Level {
@@ -146,6 +278,9 @@ pub const LEVELS: [Level; 6] = [
             beetle(1520., 1690.), caterpillar(1850., 2000.),
         ],
         pickups: &[stones(245., 193.), stones(1035., 193.), stones(1815., 193.)],
+        // A hole down to the ants.
+        portals: &[hole(1025., 6, 1230.)],
+        ..PLAIN
     },
     // 4: flies, and the first star.
     Level {
@@ -166,30 +301,12 @@ pub const LEVELS: [Level; 6] = [
             beetle(1290., 1460.), fly(1500., 1680., 200.), caterpillar(1800., 1960.), beetle(2010., 2140.),
         ],
         pickups: &[stones(60., 193.), star(735., 151.), stones(1265., 193.), stones(1785., 193.)],
+        // A lift cloud that rises to the sky island.
+        movers: &[cloud(892., 65., 0., 60.)],
+        portals: &[sky_gate(892., 7, 1020.)],
+        ..PLAIN
     },
-    // 5: narrow footholds.
-    Level {
-        width: 2400.,
-        sky: 1,
-        surfaces: &[
-            ground(0., 240.), ground(300., 150.), ground(515., 130.), ground(710., 300.), ground(1075., 120.),
-            ground(1260., 340.), ground(1665., 160.), ground(1890., 510.),
-            island(110., 166., 60.), island(330., 166., 60.), island(540., 166., 60.), island(830., 166., 80.),
-            island(1360., 166., 70.), island(1460., 135., 60.), island(1700., 166., 60.), island(2050., 166., 90.),
-        ],
-        berries: &[
-            berry(140., 151., 20), berry(270., 160., 30), berry(360., 151., 20), berry(480., 160., 30),
-            berry(570., 151., 75), berry(870., 151., 30), berry(1135., 193., 50), berry(1390., 151., 20),
-            berry(1490., 120., 100), berry(1730., 151., 50), berry(2095., 151., 30), berry(2250., 193., 75),
-        ],
-        enemies: &[
-            caterpillar(340., 420.), fly(430., 700., 158.), beetle(750., 900.), caterpillar(910., 990.),
-            fly(1180., 1300., 186.), beetle(1330., 1450.), caterpillar(1480., 1570.), fly(1620., 1880., 148.),
-            beetle(1940., 2060.), caterpillar(2080., 2220.),
-        ],
-        pickups: &[stones(190., 193.), stones(735., 193.), star(1105., 193.), stones(1915., 193.)],
-    },
-    // 6: everything at once.
+    // 5: everything at once.
     Level {
         width: 2700.,
         sky: 2,
@@ -213,5 +330,92 @@ pub const LEVELS: [Level; 6] = [
             fly(2250., 2480., 100.), beetle(2350., 2500.),
         ],
         pickups: &[stones(70., 193.), stones(995., 193.), star(1545., 193.), stones(1690., 193.), star(2135., 193.)],
+        // A still leaf in one of the gaps leads out onto the water.
+        movers: &[leaf(2048., 212., 0., 0.)],
+        portals: &[dive(2048., 8, 2130.)],
+        ..PLAIN
+    },
+    // 6: the spider.
+    Level {
+        theme: Theme::Lair,
+        name: "SPIDER LAIR",
+        width: 640.,
+        surfaces: &[ground(0., 640.), island(90., 166., 70.), island(480., 166., 70.)],
+        pickups: &[stones(125., 151.), stones(515., 151.), stones(300., 193.)],
+        ..PLAIN
+    },
+    // Secret of stage 3: down the hole, among the ants.
+    Level {
+        theme: Theme::Cave,
+        name: "ANT BURROW",
+        width: 1900.,
+        start: (30., 40.),
+        surfaces: &[
+            ground(0., 420.), ground(470., 380.), ground(905., 400.), ground(1360., 540.),
+            island(160., 166., 70.), island(560., 166., 80.), island(1000., 166., 60.), island(1100., 135., 60.),
+            island(1500., 166., 80.),
+        ],
+        berries: &[
+            berry(120., 193., 10), berry(195., 151., 20), berry(445., 160., 30), berry(600., 151., 30),
+            berry(880., 160., 50), berry(1030., 151., 20), berry(1480., 193., 30), berry(1700., 193., 75),
+        ],
+        enemies: &[
+            ant(250., 400.), ant(490., 660.), ant(690., 840.), ant(930., 1080.), ant(1150., 1290.),
+            ant(1380., 1520.), ant(1580., 1780.),
+        ],
+        pickups: &[stones(90., 193.), stones(940., 193.), gear(Item::Shield, 1130., 120.)],
+        ..PLAIN
+    },
+    // Secret of stage 4: up and up, riding clouds.
+    Level {
+        theme: Theme::Tower,
+        name: "SKY CLIMB",
+        windy: true,
+        width: 640.,
+        summit: Some((350., -374.)),
+        surfaces: &[
+            ground(0., 640.),
+            island(120., 166., 80.), island(240., 122., 70.), island(450., 0., 80.), island(560., -44., 70.),
+            island(340., -44., 70.), island(220., -88., 70.), island(20., -176., 70.), island(140., -220., 70.),
+            island(350., -374., 100.),
+        ],
+        movers: &[cloud(350., 80., 0., 40.), cloud(130., -132., 60., 0.), cloud(250., -290., 0., 45.)],
+        berries: &[
+            berry(160., 151., 20), berry(275., 107., 30), berry(378., 45., 50), berry(490., -15., 30),
+            berry(255., -103., 30), berry(55., -191., 75), berry(175., -235., 50), berry(278., -320., 100),
+        ],
+        enemies: &[
+            beetle(300., 480.), fly(90., 320., 140.), dragonfly(60., 240., -40.),
+            mosquito(322., 0., 130.), mosquito(428., 70., -50.), mosquito(115., -250., -130.),
+            mosquito(318., -250., -370.),
+        ],
+        pickups: &[stones(60., 193.), stones(480., -15.), gear(Item::Nectar, 595., -59.), stones(175., -235.)],
+        ..PLAIN
+    },
+    // Secret of stage 5: floating leaves over the water, with dragonflies.
+    Level {
+        theme: Theme::River,
+        name: "LEAF RIVER",
+        width: 1900.,
+        surfaces: &[
+            ground(0., 200.), ground(700., 110.), ground(1290., 110.), ground(1760., 140.),
+            island(735., 166., 50.),
+        ],
+        movers: &[
+            leaf(225., 200., 20., 0.), leaf(315., 200., 25., 0.3), leaf(405., 196., 20., 0.6), leaf(500., 200., 30., 0.1),
+            leaf(600., 200., 20., 0.5), leaf(835., 200., 25., 0.2), leaf(925., 190., 20., 0.7), leaf(1015., 176., 25., 0.4),
+            leaf(1105., 190., 30., 0.9), leaf(1200., 200., 20., 0.5), leaf(1425., 200., 25., 0.), leaf(1515., 200., 30., 0.5),
+            leaf(1610., 200., 20., 0.25), leaf(1690., 200., 20., 0.75),
+        ],
+        berries: &[
+            berry(100., 193., 10), berry(330., 160., 30), berry(510., 160., 30), berry(760., 151., 50),
+            berry(1030., 140., 75), berry(1340., 193., 30), berry(1520., 160., 50), berry(1800., 193., 30),
+        ],
+        enemies: &[
+            dragonfly(260., 420., 180.), dragonfly(520., 660., 175.), dragonfly(860., 1000., 160.),
+            dragonfly(1120., 1260., 170.), dragonfly(1450., 1660., 172.),
+        ],
+        pickups: &[stones(150., 193.), stones(720., 193.), gear(Item::Heavy, 1045., 162.), stones(1315., 193.)],
+        ..PLAIN
     },
 ];

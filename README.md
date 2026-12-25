@@ -2,13 +2,14 @@
 
 A tiny original retro platform game for Raspberry Pi 1 / Alpine Linux (ARMv6, armhf). Explore berry fields, jump between platforms, and collect berries.
 
-Six scrolling levels, from a quiet first one to nights full of insects. All artwork is original and lives in `src/art.rs`; it is drawn into a 320x240 framebuffer, so no image files are needed.
+Six stages, from a quiet first one to a fight with a giant spider, and three secret routes along the way. All artwork is original and lives in `src/art.rs`; it is drawn into a 320x240 framebuffer, so no image files are needed.
 
 ## Controls
 
 - Left / A: move left
 - Right / D: move right
 - Space / W / Up: jump
+- Down / S: go into a hole, or out onto the water
 - X / J / Ctrl: throw a stone
 - F11 / F / Alt+Enter: full screen on or off (`rmberry --fullscreen` starts in full screen)
 - Enter: next level, try again, or play again
@@ -17,6 +18,12 @@ Six scrolling levels, from a quiet first one to nights full of insects. All artw
 ## Enemies and help
 
 Enemies appear from level 2: caterpillars that inch along, beetles that take off for a moment, and flies that go left and right. Jump on one from above, hit it with a stone, or keep out of its way. Touching one costs one of three hearts, and so does falling into the water. A bag holds 5 stones. A star lets the hero pass through enemies for 8 seconds.
+
+## Secret routes and the boss
+
+Stages 3, 4 and 5 each hide a way into another place: an ant burrow with quick ants, islands in the sky reached on a cloud, and floating leaves over the water with darting dragonflies. In the sky, gusts of wind can blow the hero off a cloud, and mosquitoes strike straight down or up. A down arrow marks a way in that needs the Down key. Leaving a secret route brings the hero back to the stage, past the way in.
+
+Each route holds one thing that helps against the spider in stage 6: a shield (three hits), a heavy stone (double damage) or nectar (a slower, weaker spider). The spider sprays web from its rear, which holds the hero fast, and lunges with its pincers. It can be beaten without any of these.
 
 `rmberry --level 3` starts at level 3.
 

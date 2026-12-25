@@ -1,4 +1,5 @@
 mod art;
+mod boss;
 mod enemies;
 mod game;
 mod levels;
@@ -6,7 +7,7 @@ mod ruztpi;
 mod x11;
 
 use art::Scenery;
-use game::{Game, STEP};
+use game::{Game, Gear, STEP};
 use std::error::Error;
 use std::time::{Duration, Instant};
 use x11::Screen;
@@ -26,7 +27,7 @@ fn play() -> Result<(), Box<dyn Error>> {
     let fullscreen = std::env::args().any(|a| a == "--fullscreen");
     let mut screen = Screen::open("Ruztpi Marberry - Berry Adventure", W, H, fullscreen)?;
     let mut buf = vec![0u32; W * H];
-    let mut game = Game::new(first_level(), 0);
+    let mut game = Game::new(first_level(), 0, Gear::default());
     let mut scenery = Scenery::of(game.data());
     let (mut last, mut pending) = (Instant::now(), 0f32);
     for frame in 0usize.. {
