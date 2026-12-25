@@ -129,6 +129,7 @@ jobs:
             - Left / A: move left
             - Right / D: move right
             - Space / W / Up: jump
+            - Down / S: go into a hole, or out onto the water
             - X / J / Ctrl: throw a stone
             - F11 / F / Alt+Enter: full screen on or off
             - Enter: next level, try again, or play again

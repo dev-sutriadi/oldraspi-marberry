@@ -16,6 +16,7 @@ const KEY_LEFT: [u32; 2] = [0xff51, 'a' as u32];
 const KEY_RIGHT: [u32; 2] = [0xff53, 'd' as u32];
 const KEY_JUMP: [u32; 3] = [0xff52, 'w' as u32, ' ' as u32];
 const KEY_ENTER: [u32; 2] = [0xff0d, 0xff8d];
+const KEY_DOWN: [u32; 2] = [0xff54, 's' as u32];
 const KEY_THROW: [u32; 4] = ['x' as u32, 'j' as u32, 0xffe3, 0xffe4]; // X, J, Ctrl
 const KEY_ESCAPE: [u32; 1] = [0xff1b];
 const KEY_FULLSCREEN: [u32; 2] = [0xffc8, 'f' as u32]; // F11, F
@@ -25,6 +26,7 @@ pub struct Input {
     pub left: bool,
     pub right: bool,
     pub jump: bool,
+    pub down: bool,
     pub throw: bool,
     pub start: bool,
 }
@@ -81,6 +83,7 @@ pub struct Screen {
     jump: Vec<u8>,
     enter: Vec<u8>,
     throw: Vec<u8>,
+    down: Vec<u8>,
     escape: Vec<u8>,
     toggle: Vec<u8>,
 }
@@ -187,6 +190,7 @@ impl Screen {
             jump: codes(&KEY_JUMP),
             enter: codes(&KEY_ENTER),
             throw: codes(&KEY_THROW),
+            down: codes(&KEY_DOWN),
             escape: codes(&KEY_ESCAPE),
             toggle: codes(&KEY_FULLSCREEN),
             root, win, gc, pixmap, frame, target, wm_delete, wm_state, state_fullscreen, hidden_cursor,
@@ -263,6 +267,7 @@ impl Screen {
             right: held(&self.right),
             jump: tapped || held(&self.jump),
             throw: thrown || held(&self.throw),
+            down: held(&self.down),
             start,
         }))
     }
