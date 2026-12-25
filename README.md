@@ -21,7 +21,7 @@ Enemies appear from level 2: caterpillars that inch along, beetles that take off
 
 ## Secret routes and the boss
 
-Stages 3, 4 and 5 each hide a way into another place: an ant burrow with quick ants, islands in the sky reached on a cloud, and floating leaves over the water with darting dragonflies. In the sky, gusts of wind can blow the hero off a cloud, and mosquitoes strike straight down or up. A down arrow marks a way in that needs the Down key. Leaving a secret route brings the hero back to the stage, past the way in.
+Stages 3, 4 and 5 each hide a way into another place: an ant nest of low tunnels and wide chambers, full of quick ants, islands in the sky reached on a cloud, and leaves floating on the water with darting dragonflies. In the sky, gusts of wind can blow the hero off a cloud, and mosquitoes strike straight down or up. A down arrow marks a way in that needs the Down key. Leaving a secret route brings the hero back to the stage, past the way in.
 
 Each route holds one thing that helps against the spider in stage 6: a shield (three hits), a heavy stone (double damage) or nectar (a slower, weaker spider). The spider sprays web from its rear, which holds the hero fast, and lunges with its pincers. It can be beaten without any of these.
 

@@ -966,3 +966,36 @@ pub fn wind(b: &mut Buffer, way: f32, warning: bool, ticks: i32) {
         }
     }
 }
+
+/// A block of packed earth, `left` and `deep` being its place in the level so
+/// that its grain stays put while the camera moves.
+pub fn soil(b: &mut Buffer, left: i32, y: i32, w: i32, h: i32, cam: i32, deep: i32) {
+    let x = left - cam;
+    let (from, to) = (x.max(0), (x + w).min(W as i32));
+    if from >= to {
+        return;
+    }
+    let (first, last) = (y.max(0), (y + h).min(H as i32));
+    rect(b, from, first, to - from, last - first, 0x80502F);
+    for row in first..last {
+        let line = deep + row - y;
+        for col in from..to {
+            let n = noise((col + cam) / 3 + (line / 3) * 977);
+            if n % 11 == 0 {
+                px(b, col, row, 0x6A4026);
+            } else if n % 29 == 0 {
+                px(b, col, row, 0xA87248);
+            }
+        }
+    }
+    // Trodden floor on top, shadow underneath and at the sides.
+    rect(b, from, y, to - from, 2, 0xD09A66);
+    rect(b, from, y + 2, to - from, 1, 0x9C663E);
+    rect(b, from, y + h - 3, to - from, 3, 0x3A2014);
+    rect(b, x, y, 2, h, 0x5A3420);
+    rect(b, x + w - 2, y, 2, h, 0x5A3420);
+    // Rounded corners.
+    for (cx, cy) in [(x, y), (x + w - 2, y), (x, y + h - 2), (x + w - 2, y + h - 2)] {
+        rect(b, cx, cy, 2, 2, 0x34221C);
+    }
+}

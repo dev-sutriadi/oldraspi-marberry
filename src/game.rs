@@ -283,7 +283,8 @@ impl Game {
         let arrived = match (&self.boss, level.summit) {
             (Some(b), _) => b.health == 0,
             (None, Some((x, y))) => self.ground && self.p.y + self.p.h <= y + 1. && self.p.x >= x + 40.,
-            (None, None) => self.p.x >= level.width - 95.,
+            // In the ant nest only the bottom gallery leads out.
+            (None, None) => self.p.x >= level.width - 95. && (level.theme != Theme::Cave || self.p.y > 130.),
         };
         if self.phase == Phase::Playing && arrived {
             if self.outside.is_some() {
@@ -430,8 +431,8 @@ impl Game {
     pub fn draw(&self, buf: &mut [u32], scenery: &Scenery, frame: usize) {
         let level = self.data();
         let cam = (self.p.x - W as f32 * 0.38).clamp(0., level.width - W as f32) as i32;
-        // The camera only moves up, on a climb.
-        let top = if level.summit.is_some() { (self.p.y - 130.).min(0.) as i32 } else { 0 };
+        // The camera only moves up, on a climb or in the ant nest.
+        let top = if level.summit.is_some() || level.theme == Theme::Cave { (self.p.y - 130.).min(0.) as i32 } else { 0 };
         scenery.draw(buf, cam, top);
         if matches!(level.theme, Theme::Field | Theme::River) {
             art::water(buf, cam, frame);
@@ -443,6 +444,8 @@ impl Game {
             let (x, y, w) = (s.x as i32, s.y as i32, s.w as i32);
             if s.y == GROUND {
                 scenery.ground(buf, x, w, cam, top);
+            } else if level.theme == Theme::Cave {
+                art::soil(buf, x, y - top, w, s.h as i32, cam, y);
             } else if level.theme == Theme::River {
                 art::rock(buf, x - cam, y - top, w);
             } else {
@@ -480,7 +483,7 @@ impl Game {
         match (level.theme, level.summit) {
             (Theme::Lair, _) => {}
             (_, Some((x, y))) => art::flag(buf, x as i32 + 70 - cam, y as i32 - top, frame),
-            _ => art::flag(buf, (level.width - 65.) as i32 - cam, GROUND as i32, frame),
+            _ => art::flag(buf, (level.width - 65.) as i32 - cam, GROUND as i32 - top, frame),
         }
         // Down arrows over a way in that needs the Down key.
         for (gate, _) in level.portals.iter().zip(&self.visited).filter(|(g, v)| g.press && !**v) {

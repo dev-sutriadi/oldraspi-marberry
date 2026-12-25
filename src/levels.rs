@@ -1,6 +1,8 @@
 //! Six stages, and three secret areas inside them, as plain data. Positions are in pixels of the 320x240 picture.
 
 pub const GROUND: f32 = 210.0;
+/// Where leaves float: their top, just above the water drawn by `art::water`.
+pub const WATERLINE: f32 = 223.0;
 
 #[derive(Clone, Copy)]
 pub struct R {
@@ -122,7 +124,7 @@ const fn sky_gate(x: f32, to: usize, back: f32) -> Portal {
 }
 
 const fn dive(x: f32, to: usize, back: f32) -> Portal {
-    Portal { area: R { x, y: 206., w: 48., h: 8. }, to, back, press: true }
+    Portal { area: R { x, y: WATERLINE - 8., w: 48., h: 10. }, to, back, press: true }
 }
 
 pub struct Level {
@@ -193,12 +195,21 @@ const fn ground(x: f32, w: f32) -> R {
     R { x, y: GROUND, w, h: 40. }
 }
 
+/// A block of earth inside the ant nest.
+const fn soil(x: f32, y: f32, w: f32, h: f32) -> R {
+    R { x, y, w, h }
+}
+
 const fn island(x: f32, y: f32, w: f32) -> R {
     R { x, y, w, h: 10. }
 }
 
 const fn berry(x: f32, y: f32, value: u32) -> Berry {
     Berry { x, y, value }
+}
+
+const fn ant_at(from: f32, to: f32, y: f32) -> Enemy {
+    Enemy { kind: Kind::Ant, from, to, y }
 }
 
 const fn caterpillar(from: f32, to: f32) -> Enemy {
@@ -331,7 +342,7 @@ pub const LEVELS: [Level; 9] = [
         ],
         pickups: &[stones(70., 193.), stones(995., 193.), star(1545., 193.), stones(1690., 193.), star(2135., 193.)],
         // A still leaf in one of the gaps leads out onto the water.
-        movers: &[leaf(2048., 212., 0., 0.)],
+        movers: &[leaf(2048., WATERLINE, 0., 0.)],
         portals: &[dive(2048., 8, 2130.)],
         ..PLAIN
     },
@@ -344,26 +355,39 @@ pub const LEVELS: [Level; 9] = [
         pickups: &[stones(125., 151.), stones(515., 151.), stones(300., 193.)],
         ..PLAIN
     },
-    // Secret of stage 3: down the hole, among the ants.
+    // Secret of stage 3: an ant nest. Three galleries under one another, joined
+    // by shafts, with low tunnels between wide chambers. The way leads right
+    // along the top, left along the middle and right along the bottom.
     Level {
         theme: Theme::Cave,
         name: "ANT BURROW",
-        width: 1900.,
-        start: (30., 40.),
+        width: 960.,
+        start: (30., -90.),
         surfaces: &[
-            ground(0., 420.), ground(470., 380.), ground(905., 400.), ground(1360., 540.),
-            island(160., 166., 70.), island(560., 166., 80.), island(1000., 166., 60.), island(1100., 135., 60.),
-            island(1500., 166., 80.),
+            // The roof, with the hole the hero came down.
+            soil(0., -340., 20., 220.), soil(64., -340., 896., 220.),
+            // Low tunnels of the top gallery.
+            soil(170., -120., 180., 62.), soil(520., -120., 200., 62.),
+            // Its floor, open where the first shaft drops.
+            soil(0., -10., 820., 30.), soil(874., -10., 86., 30.),
+            // Low tunnels of the middle gallery, and its floor with the second shaft.
+            soil(590., 20., 180., 32.), soil(130., 20., 110., 32.),
+            soil(0., 100., 56., 30.), soil(120., 100., 840., 30.),
+            // Low tunnels of the bottom gallery, and the ground.
+            soil(220., 130., 160., 32.), soil(600., 130., 150., 32.),
+            ground(0., 960.),
+            // Ledges in the chambers.
+            island(400., -50., 70.), island(370., 58., 90.), island(815., 168., 60.),
         ],
         berries: &[
-            berry(120., 193., 10), berry(195., 151., 20), berry(445., 160., 30), berry(600., 151., 30),
-            berry(880., 160., 50), berry(1030., 151., 20), berry(1480., 193., 30), berry(1700., 193., 75),
+            berry(110., -27., 10), berry(435., -65., 30), berry(925., -27., 50), berry(680., 83., 20),
+            berry(200., 83., 20), berry(300., 193., 30), berry(680., 193., 30), berry(845., 151., 75),
         ],
         enemies: &[
-            ant(250., 400.), ant(490., 660.), ant(690., 840.), ant(930., 1080.), ant(1150., 1290.),
-            ant(1380., 1520.), ant(1580., 1780.),
+            ant_at(215., 340., -10.), ant_at(540., 700., -10.), ant_at(600., 750., 100.), ant_at(260., 540., 100.),
+            ant(230., 370.), ant(440., 580.), ant(610., 760.),
         ],
-        pickups: &[stones(90., 193.), stones(940., 193.), gear(Item::Shield, 1130., 120.)],
+        pickups: &[stones(70., -27.), stones(520., 83.), stones(150., 193.), gear(Item::Shield, 415., 42.)],
         ..PLAIN
     },
     // Secret of stage 4: up and up, riding clouds.
@@ -402,18 +426,18 @@ pub const LEVELS: [Level; 9] = [
             island(735., 166., 50.),
         ],
         movers: &[
-            leaf(225., 200., 20., 0.), leaf(315., 200., 25., 0.3), leaf(405., 196., 20., 0.6), leaf(500., 200., 30., 0.1),
-            leaf(600., 200., 20., 0.5), leaf(835., 200., 25., 0.2), leaf(925., 190., 20., 0.7), leaf(1015., 176., 25., 0.4),
-            leaf(1105., 190., 30., 0.9), leaf(1200., 200., 20., 0.5), leaf(1425., 200., 25., 0.), leaf(1515., 200., 30., 0.5),
-            leaf(1610., 200., 20., 0.25), leaf(1690., 200., 20., 0.75),
+            leaf(225., WATERLINE, 20., 0.), leaf(315., WATERLINE, 25., 0.3), leaf(405., WATERLINE, 20., 0.6), leaf(500., WATERLINE, 30., 0.1),
+            leaf(600., WATERLINE, 20., 0.5), leaf(835., WATERLINE, 25., 0.2), leaf(925., WATERLINE, 20., 0.7), leaf(1015., WATERLINE, 25., 0.4),
+            leaf(1105., WATERLINE, 30., 0.9), leaf(1200., WATERLINE, 20., 0.5), leaf(1425., WATERLINE, 25., 0.), leaf(1515., WATERLINE, 30., 0.5),
+            leaf(1610., WATERLINE, 20., 0.25), leaf(1690., WATERLINE, 20., 0.75),
         ],
         berries: &[
             berry(100., 193., 10), berry(330., 160., 30), berry(510., 160., 30), berry(760., 151., 50),
-            berry(1030., 140., 75), berry(1340., 193., 30), berry(1520., 160., 50), berry(1800., 193., 30),
+            berry(1030., 160., 75), berry(1340., 193., 30), berry(1520., 160., 50), berry(1800., 193., 30),
         ],
         enemies: &[
-            dragonfly(260., 420., 180.), dragonfly(520., 660., 175.), dragonfly(860., 1000., 160.),
-            dragonfly(1120., 1260., 170.), dragonfly(1450., 1660., 172.),
+            dragonfly(260., 420., 214.), dragonfly(520., 660., 214.), dragonfly(860., 1000., 214.),
+            dragonfly(1120., 1260., 214.), dragonfly(1450., 1660., 214.),
         ],
         pickups: &[stones(150., 193.), stones(720., 193.), gear(Item::Heavy, 1045., 162.), stones(1315., 193.)],
         ..PLAIN

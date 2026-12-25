@@ -127,8 +127,15 @@ fn every_berry_and_pickup_can_be_reached() {
 fn every_level_can_be_finished_unhurt() {
     for (n, level) in LEVELS.iter().enumerate().filter(|(_, l)| l.theme != Theme::Lair) {
         let goal = level.summit.map_or((level.width, 193.), |(x, y)| (x + 60., y - 17.));
-        let start = Game::new(n, 0, Gear::default());
-        let found = search(start, false, toward(goal.0, goal.1), |g| g.phase == Phase::Cleared, |g| g.hearts == HEARTS);
+        let mut game = Game::new(n, 0, Gear::default());
+        // The ant nest winds back and forth: follow it from shaft to shaft.
+        let way: &[(f32, f32)] = if level.theme == Theme::Cave { &[(845., -27.), (845., 83.), (80., 83.), (80., 193.)] } else { &[] };
+        for &(x, y) in way {
+            let near = |g: &Game| (g.p.x - x).abs() < 25. && (g.p.y - y).abs() < 4.;
+            game = search(game, false, toward(x, y), near, |g| g.hearts == HEARTS)
+                .unwrap_or_else(|_| panic!("level {}: no safe way to {x},{y}", n + 1));
+        }
+        let found = search(game, false, toward(goal.0, goal.1), |g| g.phase == Phase::Cleared, |g| g.hearts == HEARTS);
         assert!(found.is_ok(), "level {}: no safe way to the flag, best {:?}", n + 1, found.err());
     }
 }
@@ -293,4 +300,14 @@ fn mosquitoes_strike_both_ways() {
         e.y > e.to
     }).collect();
     assert!(strikes.contains(&true) && strikes.contains(&false));
+}
+
+/// The top gallery of the nest reaches as far right as the flag, without being it.
+#[test]
+fn only_the_bottom_of_the_nest_leads_out() {
+    let nest = LEVELS.iter().position(|l| l.theme == Theme::Cave).unwrap();
+    let mut game = Game::new(nest, 0, Gear::default());
+    (game.p.x, game.p.y) = (900., -27.);
+    game.step(Input::default());
+    assert!(game.phase == Phase::Playing);
 }
