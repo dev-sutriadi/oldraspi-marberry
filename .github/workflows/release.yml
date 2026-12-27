@@ -71,6 +71,7 @@ jobs:
           sha256sum rmberry-armv6-alpine-linux-musleabihf.tar.gz > rmberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
       - uses: actions/upload-artifact@v4
         with:
+          retention-days: 1
           name: rmberry-armv6-build
           path: dist/*
 
@@ -142,3 +143,22 @@ jobs:
           files: |
             dist/rmberry-armv6-alpine-linux-musleabihf.tar.gz
             dist/rmberry-armv6-alpine-linux-musleabihf.tar.gz.sha256
+
+  # The artifacts only hand files to the release job: delete them once the run is done.
+  # A failed run keeps them for its one day of retention, so its failed jobs can be re-run.
+  cleanup:
+    needs: [armv6-build, publish]
+    if: ${{ !failure() && !cancelled() && github.event.pull_request.head.repo.fork != true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Delete this run's artifacts
+        run: |
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
